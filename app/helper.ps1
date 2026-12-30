@@ -89,13 +89,16 @@ function Any-Gpu {
 }
 # NVIDIA first: a processor with its own AMD graphics often sits next to an NVIDIA card. A source that is not there is not asked again until Flick restarts the helper.
 $script:gone=@{}
-function Read-Gpu {
+function Read-Card {
   foreach($k in 'nvidia','amd'){
     if($script:gone[$k]){ continue }
     $v=$null; try { $v=if($k -eq 'nvidia'){ [Nv]::Read() } else { [Amd]::Read() } } catch {}
     if($v){ return @{ from=$k; temp=$v[0]; load=$v[1]; watts=$v[2] } }
     $script:gone[$k]=$true
   }
+}
+function Read-Gpu {
+  $c=Read-Card; if($c){ return $c }
   if(-not $script:gone['windows']){ try { $v=Any-Gpu; if($v){ return $v } } catch {}; $script:gone['windows']=$true }
 }
 
@@ -109,6 +112,8 @@ function Do-It($m) {
       try { $r.gpu=Read-Gpu } catch {}
       return $r
     }
+    # Asked once a minute for the chart, so only the driver: the counters of Any-Gpu cost much more and know no temperature.
+    'temp' { return @{ gpu=Read-Card } }
     # Linux systems of this user, from the registry: asking wsl.exe could offer to install it. Those of Docker and the like are not for people.
     'distros' {
       $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'; $def=[string](Get-ItemProperty $k -ErrorAction SilentlyContinue).DefaultDistribution

@@ -18,6 +18,7 @@ test('on Windows', { skip: process.platform !== 'win32' && 'needs Windows' }, as
   await t.test('the helper answers, whatever this PC has', async () => {
     const ask = createHelper(() => {}), s = await ask('state', {}, 60_000); assert.equal(typeof s.game, 'number'); for (const k of ['vol', 'media', 'gpu']) assert.ok(k in s, k);
     if (s.gpu) { await sleep(1000); const { gpu: g } = await ask('state'); assert.ok(['nvidia', 'amd', 'windows'].includes(g.from)); for (const k of ['temp', 'load', 'watts']) assert.ok(g[k] === null || typeof g[k] === 'number', `${k}: ${JSON.stringify(g[k])}`); assert.ok(g.load !== null || g.temp !== null); }
+    const { gpu: c } = await ask('temp'); if (s.gpu?.temp != null) { assert.equal(c.from, s.gpu.from); assert.equal(typeof c.temp, 'number'); } else assert.equal(c?.temp ?? null, null);
     const { names } = await ask('distros'); assert.ok(Array.isArray(names) && names.every((n) => typeof n === 'string'));
     const a = await ask('attended'); assert.equal(typeof a.idle, 'number'); assert.equal(typeof a.full, 'boolean');
     assert.deepEqual((await ask('autostart', { apps: [{ id: 'x', run: "No such [entry]’; exit" }, { id: 'y', store: 'No.Such_0123456789abc\\Task' }] })).apps, {}); await assert.rejects(ask('nonsense'), /unknown command/); ask.end();

@@ -373,6 +373,18 @@ export const TEXTS = {
   'Temperature and memory as a chart': ['Температура и память на графике', "Температура й пам'ять на графіку"],
   'Low disk space': ['Мало места на диске', 'Мало місця на диску'],
   'A notification when a drive is almost full': ['Уведомление, когда диск почти заполнен', 'Сповіщення, коли диск майже заповнений'],
+  'Notifications are off on this device, so nothing will come here.': ['На этом устройстве уведомления выключены, сюда ничего не придёт.', 'На цьому пристрої сповіщення вимкнені, сюди нічого не прийде.'],
+  'Drive {0}: {1} GB left': ['Диск {0}: осталось {1} ГБ', 'Диск {0}: залишилося {1} ГБ'],
+  'Space is running low.': ['Место заканчивается.', 'Місце закінчується.'],
+  'It is almost full. Free up some space soon.': ['Он почти заполнен. Освободи место поскорее.', 'Він майже заповнений. Звільни місце якнайшвидше.'],
+  'Graphics temperature': ['Температура видеокарты', 'Температура відеокарти'],
+  'Processor load': ['Нагрузка процессора', 'Навантаження процесора'],
+  'Memory in use': ['Занято памяти', "Зайнято пам'яті"],
+  'Highest: {0}, {1}': ['Максимум: {0}, {1}', 'Максимум: {0}, {1}'],
+  'now': ['сейчас', 'зараз'],
+  'no data': ['нет данных', 'немає даних'],
+  'One reading a minute, processor load as an average of ten minutes. A gap means that the PC was asleep or off.': ['Одно измерение в минуту, нагрузка процессора в среднем за десять минут. Пробел значит, что ПК спал или был выключен.', 'Один вимір на хвилину, навантаження процесора в середньому за десять хвилин. Пропуск означає, що ПК спав або був вимкнений.'],
+  'Nothing to show yet. Flick writes down one reading a minute, so look in again in ten minutes.': ['Пока показывать нечего. Flick записывает одно измерение в минуту, загляни минут через десять.', 'Поки показувати нічого. Flick записує один вимір на хвилину, зазирни хвилин за десять.'],
   'Same look on all devices': ['Одинаковый вид на всех устройствах', 'Однаковий вигляд на всіх пристроях'],
   'Theme, colors, blocks and gauges. Turn it off to give this device a look of its own.': ['Тема, цвета, блоки и датчики. Выключи, чтобы настроить это устройство отдельно.', 'Тема, кольори, блоки й датчики. Вимкни, щоб налаштувати цей пристрій окремо.'],
   'This device has a look of its own. If you turn this on, the shared look replaces it.': ['У этого устройства свой вид. Если включить, его заменит общий.', 'Цей пристрій має свій вигляд. Якщо ввімкнути, його замінить спільний.'],
@@ -414,11 +426,11 @@ export const text = (key, lang) => TEXTS[key]?.[LANGS.indexOf(lang)] ?? key;
 
 // Messages from the PC arrive in English. Those with a value inside are matched by their pattern; a list or a reason inside is translated too, a file name never.
 const INSIDE = ['Running now: {0}. Tap again to continue anyway.', 'Linux did not turn off: {0}', 'Linux did not start: {0}', 'The PC did not go to sleep: {0}', 'Running now: {0}', /* without a name of its own a mode has a translated one */ 'Mode “{0}” starts in a minute', 'Mode “{0}” did not start'];
-const AS_IS = ['game {0}', 'Virtual machine ({0})', 'The notification service answered {0}', 'Saved on the PC: {0}', 'Files saved on the PC: {0}', 'config.json has a mistake, fix it first: {0}', 'Docker is not answering: {0}', 'maybe {0} (could not check)', 'backup: {0}', 'Crashes and starts again. {0}', 'Stopped working: {0}', 'Finished: {0}', 'Waiting for you: {0}'];
-const RULES = [...INSIDE, ...AS_IS].map((k) => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{0}', '(.*)') + '$', 's'), k, INSIDE.includes(k)]);
+const AS_IS = ['game {0}', 'Virtual machine ({0})', 'The notification service answered {0}', 'Saved on the PC: {0}', 'Files saved on the PC: {0}', 'config.json has a mistake, fix it first: {0}', 'Docker is not answering: {0}', 'maybe {0} (could not check)', 'backup: {0}', 'Crashes and starts again. {0}', 'Stopped working: {0}', 'Finished: {0}', 'Waiting for you: {0}', 'Drive {0}: {1} GB left'];
+const RULES = [...INSIDE, ...AS_IS].map((k) => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.*)') + '$', 's'), k, INSIDE.includes(k)]);
 export function translate(s, lang) {
   if (typeof s !== 'string' || !LANGS.includes(lang)) return s;
   if (Object.hasOwn(TEXTS, s)) return text(s, lang);
-  for (const [re, key, inside] of RULES) { const m = re.exec(s); if (m) return text(key, lang).replace('{0}', () => (inside ? m[1].split(', ').map((x) => translate(x, lang)).join(', ') : m[1])); }
+  for (const [re, key, inside] of RULES) { const m = re.exec(s); if (m) return text(key, lang).replace(/\{(\d)\}/g, (_, i) => (inside ? m[1].split(', ').map((x) => translate(x, lang)).join(', ') : m[Number(i) + 1])); }
   return s;
 }

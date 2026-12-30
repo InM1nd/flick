@@ -19,6 +19,7 @@ const GB = 1024 ** 3;
 
 const helper = {
   state: (s) => ({ game: s.game ?? 0, vol: s.vol === undefined ? 40 : s.vol, muted: false, media: s.playing ? { app: 'Spotify.exe', title: 'Song', artist: 'Band', playing: true, next: true, prev: true } : null, gpu: s.gpu === undefined ? null : typeof s.gpu === 'object' ? s.gpu : { from: 'amd', temp: 52, load: s.gpu, watts: 41 } }),
+  temp: (s) => ({ gpu: s.own === undefined ? null : { from: 'amd', temp: s.own, load: 1, watts: 9 } }), // asked by the history when no page is open
   distros: (s) => ({ names: s.distros ?? [] }),
   attended: (s) => ({ idle: s.idle ?? 0, full: !!s.full }),
   autostart: (s, m) => ({ apps: Object.fromEntries(m.apps.filter((a) => s.auto && a.id in s.auto).map((a) => [a.id, s.auto[a.id]])) }),
@@ -35,7 +36,7 @@ const oneshot = {
   remove: () => change((x) => { x.task = null; }).then(() => ({ left: false, running: 0 })),
 };
 async function answer(known, m) {
-  if (!['state', 'attended', 'autostart', 'distros', 'programs', 'icon', 'facts', 'status'].includes(m.cmd)) note(m);
+  if (!['state', 'temp', 'attended', 'autostart', 'distros', 'programs', 'icon', 'facts', 'status'].includes(m.cmd)) note(m);
   try { return { n: m.n, ok: true, ...(known[m.cmd] ? await known[m.cmd](state(), m) : {}) }; } catch (e) { return { n: m.n, ok: false, error: e.message }; }
 }
 

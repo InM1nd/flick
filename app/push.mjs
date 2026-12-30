@@ -51,6 +51,10 @@ export function createPush(file, log, dry = false) {
       return true;
     },
     remove(endpoint) { st.subs = st.subs.filter((x) => x.endpoint !== endpoint); save(); },
-    async tell(title, text) { log(`${dry ? 'dry: ' : ''}notify: ${title}`); if (!dry) for (const r of await Promise.allSettled(st.subs.map((s) => one(s, title, text)))) if (r.reason) log('push: ' + r.reason.message); },
+    async tell(title, text) { // true: at least one device got it
+      log(`${dry ? 'dry: ' : ''}notify: ${title}`); if (dry) return true;
+      const all = await Promise.allSettled(st.subs.map((s) => one(s, title, text))); for (const r of all) if (r.reason) log('push: ' + r.reason.message);
+      return all.some((r) => !r.reason);
+    },
   };
 }

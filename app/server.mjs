@@ -4,11 +4,13 @@ import http from 'node:http';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { readFile, statfs } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 import path from 'node:path';
 import { atPc, createGate, isHere } from './access.mjs';
 import { change, check, DATA, DEFAULTS, isObject, load } from './config.mjs';
 import { language, translate } from './i18n.mjs';
-import { cover, cpu, createHelper, disks, dueAt, games, minutesSince, nightOf } from './pc.mjs';
+import { createHistory } from './history.mjs';
+import { cover, cpuMeter, createHelper, disks, dueAt, games, minutesSince, nightOf, spaceLevel } from './pc.mjs';
 import { createPush } from './push.mjs';
 import { createServices, createWatch } from './services.mjs';
 import { PART, receive } from './upload.mjs';
@@ -51,7 +53,9 @@ function cached(fn, ttl) {
 
 // ---------- windows ----------
 const ACTS = new Set(['volume', 'mute', 'media', 'setautostart', 'clip', 'waketask', 'open', 'toast', 'sleep']);
-const quietly = (ask) => (cmd, more, timeout) => (DRY && ACTS.has(cmd) ? (log(`dry: ${cmd} ${JSON.stringify(more ?? {}).slice(0, 200)}`), Promise.resolve({})) : ask(cmd, more, timeout));
+let card = { at: -Infinity }; // the last answer about the graphics card, whoever asked: { at, temp, ever: a temperature was seen }. The history uses it
+const heard = (r) => { if (r.gpu !== undefined) { const temp = r.gpu?.temp ?? null; card = { at: performance.now(), temp, ever: card.ever || temp !== null }; } return r; };
+const quietly = (ask) => (cmd, more, timeout) => (DRY && ACTS.has(cmd) ? (log(`dry: ${cmd} ${JSON.stringify(more ?? {}).slice(0, 200)}`), Promise.resolve({})) : ask(cmd, more, timeout).then(heard));
 const helper = quietly(createHelper(log));
 // Private memory is what Task Manager shows: a process's own pages. The plain working set counts shared pages in every process, so its sums are too big.
 // If the counters are unavailable the working set is used instead and the page says that the numbers are approximate.
@@ -261,7 +265,7 @@ async function runPlan(p) {
     while (busy.has('linux')) await sleep(500);
     if (errors.has('linux')) throw new Error(errors.get('linux'));
   }
-  p.stage = 'go';
+  p.stage = 'go'; if (p.action === 'restart') history.save(); // Windows ends Flick without asking
   if (p.action === 'off' && sched.morning) await armWake(false); // switched off by hand: it must stay off in the morning
   linuxAfterWake = p.action !== 'sleep' && linuxOn;
   log(`pc ${p.action}${DRY ? ' (dry)' : ''}`);
@@ -455,7 +459,36 @@ if (services) {
     for (const m of watch.step(o)) await push.tell(...m);
   }, MIN).unref();
 }
-const media = { 'Spotify.exe': 'Spotify', MSEdge: 'Edge', Chrome: 'Chrome' };
+// ---------- the last 24 hours, and drives that are almost full ----------
+const EVERY = process.env.FLICK_FAST ? { sample: 300, retry: 1000, save: 600, space: 300 } : { sample: MIN, retry: 10 * MIN, save: 10 * MIN, space: 10 * MIN }; // save: rarely, for the sake of the SSD
+const history = createHistory(path.join(DATA, 'history.json'), log), meter = cpuMeter(); meter();
+let asked = -Infinity;
+async function sample() {
+  if (!extras.history) return history.clear();
+  // An open page and the night watch ask for the temperature anyway. When nobody does, one small question a minute keeps the helper running: that costs less than starting it anew.
+  // No temperature: not asked for a while, so that the helper can end and look for the driver again when it starts. A card that never had one is not asked at all.
+  const since = performance.now() - Math.max(card.at, asked), wait = card.temp != null ? EVERY.sample / 2 : card.temp === undefined || card.ever ? EVERY.retry : Infinity;
+  if (since > wait) { asked = performance.now(); await helper('temp', {}, 40_000).catch(() => { card = { ...card, temp: undefined }; }); }
+  if (extras.history) history.add({ temp: performance.now() - card.at < EVERY.sample ? card.temp : null, cpu: meter(), mem: Math.round((1 - os.freemem() / os.totalmem()) * 100) });
+}
+setInterval(() => sample().catch((e) => log('history: ' + e.message)), EVERY.sample).unref();
+setInterval(history.save, EVERY.save).unref();
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, () => { history.save(); process.exit(); });
+
+const SPACE = path.join(DATA, 'space.json'); let low = {}; // drive -> the level that was reported
+try { const o = JSON.parse(readFileSync(SPACE, 'utf8')); if (isObject(o)) low = o; } catch (e) { if (e.code !== 'ENOENT') log('space.json: ' + e.message); }
+async function lookSpace() {
+  if (!extras.space || !push.count()) return; // nobody to tell yet: whoever turns notifications on later still hears of it
+  for (const d of await disks(CFG.disks)) {
+    const was = [1, 2].includes(low[d.name]) ? low[d.name] : 0, now = d.total ? spaceLevel(d, was) : was; if (now === was) continue;
+    if (now > was && !(await push.tell(`Drive ${d.name}: ${Math.round(d.free / 1024 ** 3)} GB left`, now === 2 ? 'It is almost full. Free up some space soon.' : 'Space is running low.'))) continue; // no device could be reached, so once more at the next look
+    low[d.name] = now; writeFileSync(SPACE + '.tmp', JSON.stringify(low)); renameSync(SPACE + '.tmp', SPACE);
+  }
+}
+const spaceTick = () => lookSpace().catch((e) => log('space: ' + e.message));
+setTimeout(spaceTick, EVERY.sample).unref(); setInterval(spaceTick, EVERY.space).unref();
+
+const cpu = cpuMeter(), media = { 'Spotify.exe': 'Spotify', MSEdge: 'Edge', Chrome: 'Chrome' };
 const READY = path.join(DATA, 'wake-ready'); // the file exists once the phone is set up to wake this PC
 let known = null; // a slow player must not make the page think that the PC is off
 async function pcView(here, local) { // here: without Tailscale, so nobody's login is known; local: at the PC, either way
@@ -664,6 +697,7 @@ const server = http.createServer({ maxHeaderSize: 512 * 1024, requestTimeout: 0 
     }
     if (p === '/wake.json' && ADDRESS) return send(res, 200, wakeFile(u.searchParams.get('lang')), 'application/json');
     if (p === '/api/pc') return json(res, await pcView(isHere(req.headers), atPc(req.headers)));
+    if (p === '/api/history') return extras.history ? json(res, history.view()) : send(res, 404, 'not found');
     if (p === '/api/push-key') return send(res, 200, push.pub);
     if (p === '/api/windows') return json(res, await windowsView());
     if (p === '/api/services') return json(res, await servicesView());

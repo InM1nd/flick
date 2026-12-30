@@ -47,13 +47,18 @@ export function nightOf(now, from, to) {
 export const dueAt = ({ time, days }, from, to) => [from, to].map((d) => new Date(d).setHours(...time.split(':').map(Number), 0, 0)).find((at) => at > from && at <= to && days.includes(new Date(at).getDay()));
 export const minutesSince = (now, time) => (now.getHours() * 60 + now.getMinutes() - mins(time) + 1440) % 1440;
 
-let last = null;
-export function cpu() { // load since the previous call
+export const cpuMeter = (last = null) => () => { // load since the previous call; everybody who asks has a meter of their own
   const t = os.cpus().reduce((a, c) => { const s = Object.values(c.times).reduce((x, y) => x + y, 0); return { idle: a.idle + c.times.idle, all: a.all + s }; }, { idle: 0, all: 0 });
   const was = last; last = t;
   return was && t.all > was.all ? Math.round((1 - (t.idle - was.idle) / (t.all - was.all)) * 100) : null;
+};
+const FEW = .12; // a drive with less than this part of it free is low on space, on the page and for the notification
+export const disks = async (names) => (await Promise.all(names.map((d) => statfs(d + ':\\').then((s) => ({ name: d, total: s.blocks * s.bsize, free: s.bavail * s.bsize, few: s.bavail / s.blocks < FEW }), () => null)))).filter(Boolean);
+// 2: almost full, 1: low, 0: enough. It goes down only when there is clearly more space again, so a drive that stands at a limit is not reported over and over.
+export function spaceLevel({ free, total }, was = 0) {
+  const part = free / total;
+  return Math.max(part < .05 ? 2 : part < FEW ? 1 : 0, part < .07 ? was : part < .15 ? Math.min(was, 1) : 0);
 }
-export const disks = async (names) => (await Promise.all(names.map((d) => statfs(d + ':\\').then((s) => ({ name: d, total: s.blocks * s.bsize, free: s.bavail * s.bsize }), () => null)))).filter(Boolean);
 
 // Steam keeps a small text file per installed game.
 const NOT_GAMES = new Set(['228980', '431960', '250820', '365670']); // redistributables, Wallpaper Engine, SteamVR, Blender

@@ -14,7 +14,7 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 - **Steam:** start an installed game.
 - **Sound:** volume, mute, pause, next track.
 - **From phone to PC:** open a link, put text on the clipboard, send files. On Android also from the Share menu.
-- **State of the PC:** memory, processor, graphics card, drives.
+- **State of the PC:** memory, processor, graphics card, drives, and a chart of the last 24 hours. A notification when a drive is almost full.
 - **Linux (WSL):** if you have it, switch it off to free its memory, and on again.
 - **Services in Linux (optional):** if you run Docker Compose projects or systemd services there, list them in `config.json` and get a switch, state, logs, backups and logins for each. Without a list there is no trace of this.
 - **Wake from the phone:** Android, on home Wi-Fi.
@@ -80,7 +80,7 @@ The button with the sliders at the top right.
 - **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
 - **Colors.** One for each mode and one for the time when none is on.
 - **Programs.** Rename and remove them. New ones from the Start menu are added on the PC itself.
-- **Extras.** Switches for things you may not need, such as modes on a schedule and the turn-off timer.
+- **Extras.** Switches for things you may not need, such as modes on a schedule, the turn-off timer, the chart of the last 24 hours and the notice about a full drive.
 - **Language, theme, gauges.**
 
 The theme, colours, blocks and gauges are the same on all your devices: change them on one, and the others follow within a few seconds. To set up one device differently, turn off **Same look on all devices** on it. The language is chosen on each device, programs and modes are the same everywhere.
@@ -112,7 +112,7 @@ Waking works only from the home network. The PC must support Wake-on-LAN: turn i
 
 ### Notifications
 
-Turn on **Notifications here** on each device. A message comes a minute before the PC sleeps, turns off or a mode starts by itself, and when that did not work. It goes through the push service of your browser (Google, Mozilla, Apple or Microsoft) and is encrypted, so the service does not see the text. On an iPhone, add Flick to the home screen first.
+Turn on **Notifications here** on each device. A message comes a minute before the PC sleeps, turns off or a mode starts by itself, when that did not work, and when a drive has less than 12% free, then once more below 5%. It goes through the push service of your browser (Google, Mozilla, Apple or Microsoft) and is encrypted, so the service does not see the text. On an iPhone, add Flick to the home screen first.
 
 ## Settings
 
