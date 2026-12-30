@@ -259,11 +259,13 @@ body.still .stack>*,body.still #programs>div{animation:none}
   .top{margin-bottom:16px}.top h1{font-size:19px}.top h1 img{width:30px;height:30px}#sum{font-size:13px;padding:0 12px}
   .grid,.grid.one{display:block}
   .grid section,.grid #programs{display:none}
-  body[data-tab=pc] #pc{display:block}body[data-tab=programs] .grid #programs{display:grid}
+  body[data-tab=pc] #pc{display:block}body:is([data-tab=programs],[data-tab=services]) .grid #programs{display:grid}
+  /* services get a tab of their own, unless they were moved to the first one */
+  body[data-tab=programs] #programs>:is(#servicesW,#loginsW),body[data-tab=services] #programs>:not(#servicesW,#loginsW){display:none}
   .games{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:104px;gap:10px;margin:0 -16px;padding:0 16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:16px;scrollbar-width:none}
   .game{scroll-snap-align:start}.game .nm{font-size:13px;margin-top:7px;display:block;white-space:nowrap;text-overflow:ellipsis}.game .sub:not(.wait){display:none}
   body.stock #gamesW{order:-1}#games{background:none;box-shadow:none;overflow:visible;border-radius:0}#programs{gap:24px}
-  nav{position:fixed;z-index:5;inset:auto 0 calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;width:min(280px,calc(100% - 32px));margin:0 auto;padding:5px;border-radius:30px;background:color-mix(in oklab,var(--card) 82%,transparent);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 34px light-dark(#0b1f1526,#0009),inset 0 0 0 1px var(--edge)}
+  nav{position:fixed;z-index:5;inset:auto 0 calc(12px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(calc(var(--n,2)*135px),calc(100% - 32px));margin:0 auto;padding:5px;border-radius:30px;background:color-mix(in oklab,var(--card) 82%,transparent);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 34px light-dark(#0b1f1526,#0009),inset 0 0 0 1px var(--edge)}
   nav a{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;height:54px;border-radius:25px;font-size:12px;font-weight:500;color:var(--soft);transition:color .2s}
   nav a[aria-current]{color:var(--ink);background:var(--fill)}
   nav svg{width:21px;height:21px}
@@ -298,7 +300,7 @@ body.still .stack>*,body.still #programs>div{animation:none}
   </main>
   <p class="note" id="none" style="text-align:center" data-t hidden>Everything is hidden. Tap the sliders at the top to bring blocks back.</p>
 </div>
-<nav data-aria="Sections" hidden><a href="#pc"></a><a href="#programs"></a></nav>
+<nav data-aria="Sections" hidden><a href="#pc"></a><a href="#services"></a><a href="#programs"></a></nav>
 <dialog id="sheet" aria-labelledby="shT"></dialog>
 <dialog id="log" aria-labelledby="logT"><div class="sh"><h2 id="logT"></h2><button class="ib" id="logR" data-aria="Refresh"></button><button class="ib" id="logC" data-aria="Close"></button></div><pre id="logB" tabindex="0"></pre></dialog>
 <dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><form method="dialog"><button class="btn" value="" data-t>Cancel</button><button class="btn dark" value="ok" id="askOk"></button></form></dialog>
@@ -496,9 +498,10 @@ function place() { // the real elements move, so the Tab key follows the eye
 const seen = (id) => !el(id).hidden && !el(id).classList.contains('off');
 function columns() {
   for (const id of Object.keys(BLOCKS)) el(id).classList.toggle('off', view.hide.includes(id) && !(id === 'power' && pc?.plan)); // a countdown can always be cancelled
-  const [l, r] = [view.left.some(seen), view.right.some(seen)];
-  $('pc').hidden = !l; $('programs').hidden = !r; $('none').hidden = l || r; $('grid').classList.toggle('one', !l || !r); document.querySelector('nav').hidden = !l || !r;
-  if (!(l && r) && (l || r) && document.body.dataset.tab !== (l ? 'pc' : 'programs')) tab(l ? 'pc' : 'programs');
+  const l = view.left.some(seen), own = (id) => id === 'services' || id === 'logins', has = { pc: l, services: view.right.some((id) => own(id) && seen(id)), programs: view.right.some((id) => !own(id) && seen(id)) }, open = Object.keys(has).filter((k) => has[k]), r = has.services || has.programs, nav = document.querySelector('nav');
+  $('pc').hidden = !l; $('programs').hidden = !r; $('none').hidden = l || r; $('grid').classList.toggle('one', !l || !r);
+  nav.hidden = open.length < 2; nav.style.setProperty('--n', open.length); for (const a of nav.children) a.hidden = !has[a.hash.slice(1)];
+  const want = has[location.hash.slice(1)] ? location.hash.slice(1) : open[0]; if (want && want !== document.body.dataset.tab) tab(want);
 }
 const rows = () => [...view.left.filter((id) => !el(id).hidden), '|', ...view.right.filter((id) => !el(id).hidden)]; // what this PC does not have is not in the list
 function reorder(list) {
@@ -590,7 +593,7 @@ function pcSheet(id) {
   if (id === 'look') {
     const seg = (name, now, all) => `<h3>${name}</h3><div class="seg" role="radiogroup" aria-label="${name}">${all.map(([v, n, data]) => `<button role="radio" id="v-${v}" aria-checked="${v === now}" ${data}="${v}">${n}</button>`).join('')}</div>`;
     const hues = (name, k) => `<h3>${name}</h3><div class="hues" role="radiogroup" aria-label="${name}">${HUES.map(([h, n]) => `<button role="radio" id="h-${k}-${h}" aria-checked="${view[k] === h}" aria-label="${n}" title="${n}" data-hue="${k}" data-h="${h}"><i style="--c:${h}"></i></button>`).join('')}</div>`;
-    const l = rows(), title = (n) => (PHONE.matches ? [t`“PC” tab`, t`“Apps” tab`] : [t`Left`, t`Right`])[n];
+    const l = rows(), title = (n) => (PHONE.matches ? [t`“PC” tab`, pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`] : [t`Left`, t`Right`])[n];
     const blk = (b, i) => (b === '|' ? `<div class="blk"><h3>${title(1)}</h3></div>` : `<div class="blk${view.hide.includes(b) ? ' gone' : ''}${dragId === b ? ' drag' : ''}"><span class="grip" data-grip="${b}" aria-hidden="true">${I.grip()}</span><span class="nm">${BLOCKS[b][1]}</span><button class="ib" id="up-${b}" data-move="-1" data-b="${b}" aria-label="${t`${BLOCKS[b][1]}: move up`}"${i ? '' : ' disabled'}>${I.up()}</button><button class="ib" id="dn-${b}" data-move="1" data-b="${b}" aria-label="${t`${BLOCKS[b][1]}: move down`}"${i < l.length - 1 ? '' : ' disabled'}>${I.down()}</button><button class="tg" role="switch" id="sh-${b}" data-show="${b}" aria-checked="${!view.hide.includes(b)}" aria-label="${t`${BLOCKS[b][1]}: show`}"><i></i></button></div>`);
     const gauges = pc ? [...(pc.gpu ? [['gpu', t`Graphics`]] : []), ['cpu', t`Processor`], ...pc.disks.map((d) => [d.name, t`Drive ${esc(d.name)}`])] : [];
     return `${head(t`Customize`)}${pc ? `<div class="row" style="padding:0 4px"><button class="main" id="to-progs" data-to="progs"><span class="ic">${I.programs()}</span><span class="txt"><span class="nm">${t`Programs and modes`}</span><span class="sub full">${t`What Play closes and Work opens`}</span></span>${I.right('go')}</button></div>` : ''}
@@ -889,11 +892,11 @@ $('sheet').addEventListener('close', () => { sel = null; });
 const edit = (id, change) => { const a = win.apps.find((x) => x.id === id); return quick('setup', { action: 'edit', app: id, name: a.name, confirm: a.confirm, keep: a.keep, ...change }, () => loadWin()); };
 $('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); });
 $('sheet').addEventListener('input', (e) => { if (e.target.id === 'findI') { find = e.target.value; render(); } });
-const TABS = { pc: t('PC'), programs: t('Apps') };
+const TABS = { pc: t('PC'), services: t('Services'), programs: t('Apps') };
 function tab(want = location.hash.slice(1)) {
   const t = Object.hasOwn(TABS, want) ? want : 'pc';
   document.body.dataset.tab = t;
-  document.querySelectorAll('nav a').forEach((a) => { const k = a.hash.slice(1); a.innerHTML ||= I[k]() + TABS[k]; k === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach((a) => { const k = a.hash.slice(1); a.innerHTML ||= I[k === 'services' ? 'layers' : k]() + TABS[k]; k === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
 }
 document.querySelector('nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); history.replaceState(null, '', a.hash); tab(); scrollTo(0, 0); } });
 addEventListener('hashchange', () => tab());

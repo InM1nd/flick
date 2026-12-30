@@ -355,6 +355,7 @@ export const TEXTS = {
   'Stopped working: {0}': ['Перестал работать: {0}', 'Перестав працювати: {0}'],
   'Finished: {0}': ['Закончил: {0}', 'Закінчив: {0}'],
   'Waiting for you: {0}': ['Ждёт тебя: {0}', 'Чекає на тебе: {0}'],
+  '“Services” and “Apps” tabs': ['Вкладки «Сервисы» и «Программы»', 'Вкладки «Сервіси» та «Програми»'],
 };
 export const language = (l) => (Object.hasOwn(LANGUAGES, l) ? l : 'en');
 export const text = (key, lang) => TEXTS[key]?.[LANGS.indexOf(lang)] ?? key;
