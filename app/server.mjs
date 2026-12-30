@@ -8,7 +8,7 @@ import path from 'node:path';
 import { atPc, createGate, isHere } from './access.mjs';
 import { change, check, DATA, DEFAULTS, isObject, load } from './config.mjs';
 import { language, translate } from './i18n.mjs';
-import { cover, cpu, createHelper, disks, games, minutesSince, nightOf } from './pc.mjs';
+import { cover, cpu, createHelper, disks, dueAt, games, minutesSince, nightOf } from './pc.mjs';
 import { createPush } from './push.mjs';
 import { createServices, createWatch } from './services.mjs';
 import { PART, receive } from './upload.mjs';
@@ -207,11 +207,12 @@ let pcError = null, pcErrorAt = 0, linuxAfterWake = false;
 const pcFailed = (m, p) => { pcError = m.slice(0, 300); pcErrorAt = Date.now(); if (p?.auto) skipNight = nightOf(new Date(), sched.sleep, sched.wake); /* tell it once, do not try all night */ if (p && p.when !== 'now') push.tell('Flick', pcError); };
 const SOON = { sleep: 'The PC goes to sleep in a minute', off: 'The PC turns off in a minute', restart: 'The PC restarts in a minute' }, DOES = { sleep: 'go to sleep', off: 'turn off', restart: 'restart' };
 const steamGame = async () => { const { game } = await helper('state'); return game ? (await Promise.resolve().then(library).catch(() => [])).find((g) => Number(g.id) === game)?.name ?? 'a Steam game' : null; };
+const playing = () => steamGame().then((g) => g && (g === 'a Steam game' ? g : `game ${g}`), () => 'maybe a game (could not check)');
 // What would be cut short right now. Anything that could not be checked counts as running.
 async function running() {
   const inside = async () => (services && (await linuxUp().catch(() => true)) ? services.running() : []);
-  const [game, linux] = await Promise.all([steamGame().catch(() => 'maybe a game (could not check)'), inside()]);
-  return [...(incoming ? ['a file from the phone'] : []), ...(game ? [`game ${game}`] : []), ...linux];
+  const [game, linux] = await Promise.all([playing(), inside()]);
+  return [...(incoming ? ['a file from the phone'] : []), ...(game ? [game] : []), ...linux];
 }
 // The schedule asks more: nobody may be at the PC either.
 async function occupied() {
@@ -282,7 +283,8 @@ function launch(p) {
 }
 async function pcAct({ action, when = 'now', min, force, lang }) {
   if (action === 'cancel') { if (!plan) return [200, 'ok']; if (!['wait', 'timer', 'count'].includes(plan.stage)) return [409, 'Too late to cancel']; log('pc plan cancelled'); if (plan.auto) skipNight = nightOf(new Date(), sched.sleep, sched.wake); plan = null; return [200, 'ok']; }
-  if (!Object.hasOwn(DOES, action) || !(['now', 'idle'].includes(when) || (when === 'timer' && action === 'sleep' && [30, 60, 90].includes(min)))) return [400, 'No such action'];
+  if (!Object.hasOwn(DOES, action) || !(['now', 'idle'].includes(when) || (when === 'timer' && ['sleep', 'off'].includes(action) && [30, 60, 90].includes(min)))) return [400, 'No such action'];
+  if (when === 'timer' && action === 'off' && !extras.timer) return [409, 'The turn-off timer is switched off under “Extras”'];
   if (plan && !loose()) return [409, 'Already planned. Cancel it first.'];
   if (busy.has('linux')) return [409, 'Wait, Linux is still switching'];
   const was = plan, p = plan = { action, when, min, lang, stage: 'wait', at: null, why: [] }; // taken before any await, so two clicks cannot both pass
@@ -325,6 +327,7 @@ async function schedAct({ night, morning, sleep: from, wake: to, start, lang }) 
   log(`schedule ${JSON.stringify(sched)}`); return [200, 'ok'];
 }
 async function schedTick(now = new Date()) {
+  planTick(+now);
   const night = sched.night ? nightOf(now, sched.sleep, sched.wake) : null, day = now.toDateString();
   if (plan?.auto && plan.stage === 'wait' && !night) plan = null;
   if (night && night !== skipNight && !plan && !busy.has('linux')) { log('night begins'); launch(plan = { action: 'sleep', when: 'idle', auto: true, lang: sched.lang, stage: 'wait', at: null, why: [] }); }
@@ -332,6 +335,7 @@ async function schedTick(now = new Date()) {
   if (sched.morning && morningDone !== day && minutesSince(now, sched.wake) < 10) {
     morningDone = day;
     const start = sched.start, linux = start === 'linux'; if (linux ? !LINUX.enabled : !MODES.some((m) => m.id === start)) return;
+    if (!linux && extras.plan && plans.list.some((e) => e.time === sched.wake && e.days.includes(now.getDay()))) return; // a mode is set for this very time: two at once would only get in each other's way
     const who = linux && (await linuxUp().catch(() => true)) ? ['Linux'] : await occupied();
     log(`morning: ${who.length ? 'nothing to do, ' + who.join(', ') : 'starting ' + start}`);
     if (!who.length) await (linux ? act({ id: 'linux', action: 'on' }) : modeAct({ action: start }));
@@ -345,7 +349,83 @@ try { const o = JSON.parse(readFileSync(EXTRAS, 'utf8')); for (const k in extras
 async function extrasAct({ action, value }) {
   if (typeof action !== 'string' || !Object.hasOwn(extras, action) || typeof value !== 'boolean') return [400, 'No such action'];
   writeFileSync(EXTRAS, JSON.stringify({ ...extras, [action]: value })); extras[action] = value;
+  if (!extras.plan) due = null; // a turn-off timer that is already running stays: it is on the page and can be cancelled
   log(`extras ${action} ${value}`); return [200, 'ok'];
+}
+
+// ---------- modes on a schedule ----------
+const PLANS = path.join(DATA, 'plans.json'), MANY = 8;
+let plans = { lang: 'en', list: [] }; // list: { id, mode, time, days: 0 is Sunday, done: the day and time that are dealt with }. done is kept in the file: a restart must not start a mode twice
+let due = null; // the entry whose time has come: { e, when, at: the end of the countdown, null before the notice, go: too late to cancel, why: it did not start, shown until it is closed }
+const slot = (e, at) => `${new Date(at).toDateString()} ${e.time}`; // as the clock shows it: the clock and the time zone can be changed
+const isPlan = (e) => isObject(e) && typeof e.id === 'string' && /^[a-z0-9-]{1,32}$/.test(e.id) && MODES.some((m) => m.id === e.mode) && typeof e.time === 'string' && TIME.test(e.time) && Array.isArray(e.days) && e.days.length > 0 && new Set(e.days).size === e.days.length && e.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+const clash = (e, list) => list.some((x) => x.time === e.time && x.days.some((d) => e.days.includes(d)));
+try {
+  const p = JSON.parse(readFileSync(PLANS, 'utf8')); plans.lang = language(p.lang);
+  for (const e of p.list) if (plans.list.length < MANY && isPlan(e) && !plans.list.some((x) => x.id === e.id) && !clash(e, plans.list)) plans.list.push({ id: e.id, mode: e.mode, time: e.time, days: e.days, done: String(e.done) });
+} catch (e) { if (e.code !== 'ENOENT') log('plans.json: ' + e.message); }
+function keepPlans(list, lang = plans.lang) {
+  writeFileSync(PLANS + '.tmp', JSON.stringify({ lang, list })); renameSync(PLANS + '.tmp', PLANS); plans = { lang, list };
+  if (due && !list.includes(due.e)) due = null; // changed or removed during the countdown: planTick starts over with the new one
+}
+const dealt = ({ e, when }) => { e.done = slot(e, when); try { keepPlans(plans.list); } catch (x) { log('plans.json: ' + x.message); } };
+async function plansAct({ action, entry, lang }) {
+  if (action === 'cancel') {
+    if (due?.go && !due.why) return [409, 'Too late to cancel'];
+    if (due?.at && !due.why) { log('mode on schedule cancelled'); dealt(due); }
+    due = null; return [200, 'ok'];
+  }
+  const was = isObject(entry) ? plans.list.find((x) => x.id === entry.id) : null, rest = plans.list.filter((x) => x !== was);
+  if (action === 'remove' && was) keepPlans(rest);
+  else if (action === 'save' && isObject(entry)) { // without an id, or removed on another device meanwhile: a new one
+    const e = { id: was?.id ?? 'plan-' + Math.random().toString(36).slice(2, 12), mode: entry.mode, time: entry.time, days: entry.days, done: was?.done ?? '' }, now = Date.now();
+    if (!isPlan(e)) return [400, 'No such action'];
+    if (rest.length >= MANY) return [400, 'Eight entries is the most.'];
+    if (clash(e, rest)) return [400, 'A mode is already set for this time on one of these days'];
+    const past = dueAt(e, now - MIN, now); if (past) e.done = slot(e, past); // set for a moment ago: that means the next time
+    keepPlans([...rest, e].sort((a, b) => a.time.localeCompare(b.time)), language(lang));
+  } else return [400, 'No such action'];
+  log(`plans ${JSON.stringify(plans.list)}`); return [200, 'ok'];
+}
+// What the mode would close although Flick asks before closing it by hand. null: everything is the way the mode wants it already. Services are not looked at, they count as a change.
+async function ahead(m) {
+  if (modeRun?.id === m.id && modeRun.busy) return null;
+  const [w, up, s] = await Promise.all([windows.refresh(), linuxUp(), m.volume === null ? { vol: null } : helper('state')]), is = (id) => (id === 'linux' ? up : w.apps.some((a) => 'win:' + a.id === id && a.on));
+  const [on, off] = [m.on, m.off].map((l) => l.filter((id) => LINUX.enabled || id.startsWith('win:')));
+  if (s.vol === m.volume && ![...on, ...off].some((id) => id.startsWith('svc:')) && on.every(is) && !off.some(is)) return null;
+  return w.apps.filter((a) => a.confirm && a.on && off.includes('win:' + a.id)).map((a) => a.name);
+}
+// Called by schedTick. At most a minute late: what the PC slept through is not caught up on.
+function planTick(now) {
+  if (!extras.plan || (due && !due.why)) return;
+  const next = plans.list.map((e) => ({ e, when: dueAt(e, now - MIN, now + T.lead + T.tick), at: null, go: false, why: null })).filter((d) => d.when && d.e.done !== slot(d.e, d.when)).sort((a, b) => a.when - b.when)[0];
+  if (next) runDue(due = next).catch((e) => { log('mode on schedule: ' + e.message); if (due === next) due = null; dealt(next); });
+}
+async function runDue(d) {
+  const mine = () => due === d, m = () => MODES.find((x) => x.id === d.e.mode);
+  const wait = async (at) => { while (mine() && Date.now() < at) { if (at - Date.now() > 2 * MIN) due = null; /* the clock was set back: the time comes once more */ else await sleep(250); } };
+  if (!(await ahead(m()).catch(() => []))) { if (mine()) { due = null; dealt(d); } return; }
+  await wait(d.when - T.lead);
+  if (mine() && Date.now() - d.when > MIN) due = null; // the PC slept meanwhile
+  if (!mine()) return;
+  const name = m().name || { play: 'Play', work: 'Work' }[m().id], soon = `Mode “${name}” starts in a minute`;
+  d.at = Math.max(d.when, Date.now() + T.lead); // always a whole minute to cancel
+  log(`mode on schedule: ${d.e.mode} at ${d.e.time}`);
+  helper('toast', { title: 'Flick', text: [soon, 'You can cancel in Flick.'].map((x) => translate(x, plans.lang).replace(/[^.]$/, '$&.')).join(' ') }).catch(() => {});
+  push.tell(soon, 'You can cancel in Flick.');
+  await wait(d.at);
+  if (mine() && Date.now() - d.at > 5000) due = null; // the PC slept during the countdown: planTick knows whether it is too late, and gives a new notice if not
+  if (!mine()) return;
+  const [open, game] = await Promise.all([ahead(m()).catch(() => ['Windows (could not check)']), playing()]);
+  if (mine() && Date.now() - d.at > MIN) due = null;
+  if (!mine()) return;
+  if (!open) { due = null; return dealt(d); }
+  d.go = true; dealt(d);
+  const now = [...(game ? [game] : []), ...open];
+  const [code, text] = now.length ? [409, `Running now: ${now.join(', ')}`] : busy.size || modeRun?.busy || services?.busy() ? [409, 'Something is still switching'] : await modeAct({ action: d.e.mode }).catch((e) => [500, e.message]);
+  if (code === 202) { if (mine()) due = null; return; }
+  d.why = text.replace('. Tap again to continue anyway.', '').slice(0, 300); log(`mode on schedule: ${d.e.mode} did not start: ${d.why}`);
+  push.tell(`Mode “${name}” did not start`, d.why);
 }
 
 // ---------- the look: one for all devices ----------
@@ -384,7 +464,7 @@ async function pcView(here, local) { // here: without Tailscale, so nobody's log
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, add: local, look, extras, local: `http://localhost:${PORT}`,
+    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, add: local, look, extras, plans: plans.list, due: due?.at ? { mode: due.e.mode, at: due.at, why: due.why } : null, local: `http://localhost:${PORT}`,
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
@@ -432,7 +512,7 @@ async function setupAct({ action, key, app, ...b }, here, local) {
     use(change((c) => { const l = (c.modes ??= []), i = l.findIndex((x) => x.id === id); if (i < 0) l.push({ id, ...m }); else l[i] = { id, ...m }; }));
     return [200, id];
   }
-  if (action === 'mode-remove' && MODES.some((m) => m.id === app)) { use(change((c) => { c.modes = c.modes.filter((m) => m.id !== app); })); return [200, 'ok']; }
+  if (action === 'mode-remove' && MODES.some((m) => m.id === app)) { use(change((c) => { c.modes = c.modes.filter((m) => m.id !== app); })); if (plans.list.some((e) => e.mode === app)) keepPlans(plans.list.filter((e) => e.mode !== app)); return [200, 'ok']; }
   if (!local && ['list', 'add'].includes(action)) return HERE_ONLY;
   if (action === 'list') {
     const { programs } = await once('programs', {}, 60_000), have = new Set(APPS.flatMap((a) => a.processes.map((p) => p.toLowerCase())));
@@ -463,7 +543,7 @@ function remember(key, value) {
 }
 // Quick things: the answer comes when it is done.
 const quick = {
-  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct, extras: extrasAct,
+  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct, extras: extrasAct, plans: plansAct,
   async sound({ action, value }) {
     if (action === 'volume' && Number.isInteger(value) && value >= 0 && value <= 100) await helper('volume', { value });
     else if (action === 'mute' && typeof value === 'boolean') await helper('mute', { value });

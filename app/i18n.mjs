@@ -70,7 +70,7 @@ export const TEXTS = {
   'low space': ['мало места', 'мало місця'],
   'GB free': ['ГБ свободно', 'ГБ вільно'],
   'Notifications here': ['Уведомления здесь', 'Сповіщення тут'],
-  'A minute before the PC sleeps, and if it could not': ['За минуту до сна и если ПК не смог уснуть', 'За хвилину до сну та якщо ПК не зміг заснути'],
+  'A minute before the PC sleeps, turns off or a mode starts by itself, and if it could not': ['За минуту до сна, выключения или режима по расписанию и если что-то из этого не вышло', 'За хвилину до сну, вимкнення чи режиму за розкладом і якщо щось із цього не вийшло'],
   'Notifications on this device': ['Уведомления на этом устройстве', 'Сповіщення на цьому пристрої'],
   'Wake the PC from your phone': ['Включать ПК с телефона', 'Вмикати ПК з телефона'],
   'All set': ['Всё настроено', 'Усе налаштовано'],
@@ -348,6 +348,27 @@ export const TEXTS = {
   'A mode starts by itself at a set time': ['Режим включается сам в заданное время', 'Режим вмикається сам у заданий час'],
   'Turn-off timer': ['Таймер выключения', 'Таймер вимкнення'],
   'Turns the PC off in 30, 60 or 90 minutes': ['Выключит ПК через 30, 60 или 90 минут', 'Вимкне ПК через 30, 60 або 90 хвилин'],
+  'PC turns off {0}': ['ПК выключится {0}', 'ПК вимкнеться {0}'],
+  'The PC turns off at that time even if something is still running.': ['ПК выключится в это время, даже если что-то ещё работает.', 'ПК вимкнеться в цей час, навіть якщо щось іще працює.'],
+  'The turn-off timer is switched off under “Extras”': ['Таймер выключения отключён в разделе «Дополнительно»', 'Таймер вимкнення відключений у розділі «Додатково»'],
+  'Mode on a schedule': ['Режим по расписанию', 'Режим за розкладом'],
+  'A minute before, a notice with “Cancel” appears. If a game is running or something must not be closed, the mode does not start and you see why. If the PC is asleep or off at that time, nothing happens until the next time.': ['За минуту до этого появится предупреждение с кнопкой «Отменить». Если идёт игра или работает то, что нельзя закрывать, режим не включится, и ты увидишь почему. Если ПК в это время спит или выключен, ничего не произойдёт до следующего раза.', "За хвилину до цього з'явиться попередження з кнопкою «Скасувати». Якщо йде гра або працює те, що не можна закривати, режим не ввімкнеться, і ти побачиш чому. Якщо ПК у цей час спить або вимкнений, нічого не станеться до наступного разу."],
+  'Mode “{0}” starts in a minute': ['Режим «{0}» включится через минуту', 'Режим «{0}» увімкнеться за хвилину'],
+  'Mode “{0}” did not start': ['Режим «{0}» не включился', 'Режим «{0}» не ввімкнувся'],
+  '“{0}” starts in {1} s': ['«{0}» включится через {1} с', '«{0}» увімкнеться через {1} с'],
+  'Something is still switching': ['Что-то ещё переключается', 'Щось іще перемикається'],
+  'Running now: {0}': ['Сейчас работает: {0}', 'Зараз працює: {0}'],
+  'A mode is already set for this time on one of these days': ['На это время в один из этих дней уже стоит режим', 'На цей час в один із цих днів уже стоїть режим'],
+  'Eight entries is the most.': ['Больше восьми записей не поместится.', 'Більше восьми записів не поміститься.'],
+  'Modes: {0}': ['Режимы: {0}', 'Режими: {0}'],
+  'Mode': ['Режим', 'Режим'],
+  'Time': ['Время', 'Час'],
+  'Days': ['Дни', 'Дні'],
+  'Add': ['Добавить', 'Додати'],
+  'Choose at least one day': ['Выбери хотя бы один день', 'Вибери хоча б один день'],
+  'every day': ['каждый день', 'щодня'],
+  'weekdays': ['по будням', 'у будні'],
+  'weekends': ['по выходным', 'у вихідні'],
   'Last 24 hours': ['Последние 24 часа', 'Останні 24 години'],
   'Temperature and memory as a chart': ['Температура и память на графике', "Температура й пам'ять на графіку"],
   'Low disk space': ['Мало места на диске', 'Мало місця на диску'],
@@ -392,7 +413,7 @@ export const language = (l) => (Object.hasOwn(LANGUAGES, l) ? l : 'en');
 export const text = (key, lang) => TEXTS[key]?.[LANGS.indexOf(lang)] ?? key;
 
 // Messages from the PC arrive in English. Those with a value inside are matched by their pattern; a list or a reason inside is translated too, a file name never.
-const INSIDE = ['Running now: {0}. Tap again to continue anyway.', 'Linux did not turn off: {0}', 'Linux did not start: {0}', 'The PC did not go to sleep: {0}'];
+const INSIDE = ['Running now: {0}. Tap again to continue anyway.', 'Linux did not turn off: {0}', 'Linux did not start: {0}', 'The PC did not go to sleep: {0}', 'Running now: {0}', /* without a name of its own a mode has a translated one */ 'Mode “{0}” starts in a minute', 'Mode “{0}” did not start'];
 const AS_IS = ['game {0}', 'Virtual machine ({0})', 'The notification service answered {0}', 'Saved on the PC: {0}', 'Files saved on the PC: {0}', 'config.json has a mistake, fix it first: {0}', 'Docker is not answering: {0}', 'maybe {0} (could not check)', 'backup: {0}', 'Crashes and starts again. {0}', 'Stopped working: {0}', 'Finished: {0}', 'Waiting for you: {0}'];
 const RULES = [...INSIDE, ...AS_IS].map((k) => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{0}', '(.*)') + '$', 's'), k, INSIDE.includes(k)]);
 export function translate(s, lang) {

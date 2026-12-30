@@ -3,10 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { APPS, HOST, sleep, viaTailscale, world } from './world.mjs';
+import { pathToFileURL } from 'node:url';
+import { APPS, HOST, ROOT, sleep, viaTailscale, world } from './world.mjs';
 
 const hm = (o) => { const d = new Date(Date.now() + o * 60e3); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const night = { 'data/schedule.json': { night: true, morning: false, sleep: hm(-60), wake: hm(60), lang: 'uk' } };
+// Wednesday the 30th of December 2026, 17:59:57 for the server, and a mode "day" that opens the chat at 18:00.
+const clock = (h, m, s) => String(+new Date(2026, 11, 30, h, m, s)), DAY = { id: 'plan-1', mode: 'day', time: '18:00', days: [3] }, TODAY = 'Wed Dec 30 2026 18:00';
+const plan = ({ list = [DAY], at = [17, 59, 57], state, modes = [], ...more } = {}) => ({
+  config: { apps: APPS, modes: [{ id: 'day', name: 'Day', on: ['win:chat'] }, ...modes] }, state, env: { NODE_OPTIONS: '--import=' + pathToFileURL(path.join(ROOT, 'test/clock.mjs')).href },
+  data: { clock: clock(...at), 'data/plans.json': { lang: 'uk', list }, ...more },
+});
+const due = async (w) => { await w.until(async () => (await w.pc()).due); return (await w.pc()).due; }, kept = (w) => JSON.parse(fs.readFileSync(path.join(w.dir, 'data/plans.json'), 'utf8')).list;
 const linux = { beforeStop: ['backup "$HOME"; echo it\'s'] }, ubuntu = { linux: true, distros: ['Ubuntu', 'Debian'] };
 const found = (w) => w.until(async () => (await w.pc()).linux); // looked up after the start
 
@@ -78,6 +86,51 @@ test('server', { concurrency: 12 }, async (t) => {
       await w.post({ id: 'pc', action: 'sleep', when: 'timer', min: 90 }); await sleep(200); const { at } = (await w.pc()).plan; const no = await w.post({ id: 'pc', action: 'off' }); assert.equal(no[0], 409); assert.match(no[1], /game 5|a Steam game/); await sleep(200); const p = (await w.pc()).plan; assert.equal(p.stage, 'timer'); assert.equal(p.at, at);
       assert.equal((await w.post({ id: 'pc', action: 'sleep', force: true }))[0], 202); await w.until(() => w.count('sleep')); await sleep(9000); assert.equal(w.count('sleep'), 1, 'only once');
     }),
+    it('turn-off timer: visible, turns off even while a game runs, stays off in the morning', { state: { game: 5 }, data: { 'data/schedule.json': { night: false, morning: true, sleep: hm(-300), wake: hm(300), lang: 'en' } } }, async (w) => {
+      assert.equal((await w.post({ id: 'pc', action: 'restart', when: 'timer', min: 30 }))[0], 400); assert.equal((await w.post({ id: 'pc', action: 'off', when: 'timer', min: 45 }))[0], 400);
+      assert.deepEqual(await w.post({ id: 'pc', action: 'off', when: 'timer', min: 60 }), [202, 'ok']); const p = (await w.pc()).plan; assert.deepEqual([p.action, p.stage], ['off', 'timer']);
+      await w.post({ id: 'extras', action: 'timer', value: false }); assert.equal((await w.pc()).plan.at, p.at, 'one that is running goes on');
+      await w.until(() => w.cmds().some((c) => c.shutdown), 15_000); const c = w.cmds(); assert.deepEqual(c.find((x) => x.shutdown).shutdown, ['/h']); assert.match(c.find((x) => x.cmd === 'toast').text, /turns off in a minute/); assert.match(w.log(), /notify: The PC turns off in a minute/); assert.equal(w.count('sleep'), 0);
+      const i = c.findIndex((x) => x.cmd === 'waketask' && !x.on); assert.ok(i >= 0 && c.findIndex((x) => x.shutdown) > i);
+    }),
+    it('turn-off timer: cancel, switched off under "Extras"', {}, async (w) => {
+      await w.post({ id: 'pc', action: 'off', when: 'timer', min: 30 }); await w.until(async () => (await w.pc()).plan?.stage === 'count'); assert.equal((await w.post({ id: 'pc', action: 'cancel' }))[0], 200);
+      await w.post({ id: 'extras', action: 'timer', value: false }); const no = await w.post({ id: 'pc', action: 'off', when: 'timer', min: 30 }); assert.equal(no[0], 409); assert.match(no[1], /Extras/); assert.equal((await w.pc()).plan, null);
+      assert.equal((await w.post({ id: 'pc', action: 'sleep', when: 'timer', min: 30 }))[0], 202, 'the sleep timer has no switch'); await w.post({ id: 'pc', action: 'cancel' }); await sleep(1500); assert.ok(!w.cmds().some((c) => c.shutdown)); assert.equal(w.count('sleep'), 0);
+    }),
+    it('plan: a notice, then the mode, once', plan(), async (w) => {
+      const d = await due(w); assert.deepEqual([d.mode, d.why], ['day', null]); assert.equal(w.count('open'), 0); await w.until(() => w.count('toast')); assert.equal(w.cmds().find((c) => c.cmd === 'toast').text, 'Режим «Day» увімкнеться за хвилину. Скасувати можна у Flick.');
+      await w.until(() => w.count('open')); assert.equal((await w.pc()).mode.id, 'day'); await w.until(async () => !(await w.pc()).due); assert.equal(kept(w)[0].done, TODAY);
+      await w.until(async () => !(await w.pc()).mode.busy); await w.post({ id: 'win:chat', action: 'off' }); await w.until(() => w.count('close')); await w.post({ id: 'plans', action: 'save', entry: { ...DAY, days: [2, 3] } }); // changed within the same minute
+      fs.writeFileSync(path.join(w.dir, 'clock'), clock(17, 59, 57)); await sleep(5000); assert.equal(w.count('open'), 1, 'the clock was set back'); assert.equal(w.count('toast'), 1);
+    }),
+    it('plan: not after a restart, not on another day, not switched off', plan({ list: [{ ...DAY, done: TODAY }, { ...DAY, id: 'b', days: [2, 4] }] }), async (w) => { assert.equal((await w.pc()).plans.length, 2); await sleep(5000); assert.equal(w.count('toast') + w.count('open'), 0); }),
+    it('plan: switched off under "Extras", the entries stay', plan({ 'data/extras.json': { plan: false } }), async (w) => { await sleep(5000); assert.equal(w.count('toast') + w.count('open'), 0); assert.equal((await w.pc()).plans.length, 1); }),
+    it('plan: switched off during the countdown', plan(), async (w) => { await due(w); await w.post({ id: 'extras', action: 'plan', value: false }); assert.equal((await w.pc()).due, null); await sleep(4000); assert.equal(w.count('open'), 0); }),
+    it('plan: cancel', plan(), async (w) => { await due(w); assert.equal((await w.post({ id: 'plans', action: 'cancel' }, viaTailscale()))[0], 200); assert.equal((await w.pc()).due, null); await sleep(4500); assert.equal(w.count('open'), 0); assert.equal(w.count('toast'), 1); assert.equal(kept(w)[0].done, TODAY); }),
+    it('plan: changed during the countdown', plan({ modes: [{ id: 'eve', on: ['win:store'], name: 'Eve' }] }), async (w) => { await due(w); await w.post({ id: 'plans', action: 'save', entry: { ...DAY, mode: 'eve' } }); await w.until(() => w.count('open')); await sleep(1000); assert.deepEqual(w.cmds().filter((c) => c.cmd === 'open').map((c) => c.procs[0]), ['store']); }),
+    it('plan: a game is running', plan({ state: { game: 5 } }), async (w) => {
+      await w.until(async () => (await w.pc()).due?.why); assert.equal((await w.pc()).due.why, 'Running now: a Steam game'); assert.match(w.log(), /notify: Mode “Day” did not start/); await sleep(1000); assert.equal(w.count('open'), 0); assert.ok((await w.pc()).due, 'shown until it is closed');
+      await w.post({ id: 'plans', action: 'cancel' }); assert.equal((await w.pc()).due, null); await sleep(1000); assert.equal(w.count('open'), 0);
+    }),
+    it('plan: a program that must not be closed without asking', plan({ list: [{ ...DAY, mode: 'calm' }], modes: [{ id: 'calm', name: 'Calm', off: ['win:store', 'win:chat'] }], state: { procs: { store: 1, chat: 1 } } }), async (w) => { await w.until(async () => (await w.pc()).due?.why); assert.equal((await w.pc()).due.why, 'Running now: Game Store'); assert.equal(w.count('close'), 0); }),
+    it('plan: the PC is just turning off', plan(), async (w) => { await due(w); await w.until(async () => (await w.pc()).due.at - (await w.pc()).now < 700); await w.post({ id: 'pc', action: 'off' }); await w.until(async () => (await w.pc()).due?.why); assert.equal((await w.pc()).due.why, 'The PC is just turning off'); assert.equal(w.count('open'), 0); }),
+    it('plan: the mode is on already', plan({ state: { procs: { chat: 1 } } }), async (w) => { await sleep(4500); assert.equal(w.count('toast') + w.count('open'), 0); assert.equal(kept(w)[0].done, TODAY); }),
+    it('plan: a little late after waking up, with a notice', plan({ at: [18, 0, 20] }), async (w) => { await due(w); assert.equal(w.count('open'), 0); await w.until(() => w.count('open')); }),
+    it('plan: too late after waking up', plan({ at: [18, 1, 5] }), async (w) => { await sleep(3000); assert.equal(w.count('toast') + w.count('open'), 0); }),
+    it('plan: the PC slept during the countdown', plan(), async (w) => { await due(w); fs.writeFileSync(path.join(w.dir, 'clock'), clock(18, 30, 0)); await sleep(3000); assert.equal(w.count('open'), 0); assert.equal((await w.pc()).due, null); }),
+    it('plan: an entry set for this very minute means the next time', plan({ list: [], at: [18, 0, 5] }), async (w) => { assert.equal((await w.post({ id: 'plans', action: 'save', entry: { mode: 'day', time: '18:00', days: [3] }, lang: 'en' }))[0], 200); await sleep(3000); assert.equal(w.count('toast'), 0); }),
+    it('plan: comes before the mode of the morning', plan({ modes: [{ id: 'play', on: ['win:store'] }], 'data/schedule.json': { night: false, morning: true, sleep: '02:00', wake: '18:00', start: 'play', lang: 'en' } }), async (w) => { await w.until(() => w.count('open')); await sleep(2000); assert.deepEqual(w.cmds().filter((c) => c.cmd === 'open').map((c) => c.procs[0]), ['chat']); }),
+    it('plans: checked, changed from any device, gone with their mode', { config: { apps: APPS, modes: [{ id: 'day', name: 'Day', on: ['win:chat'] }, { id: 'play' }] } }, async (w) => {
+      const far = viaTailscale(), save = (entry) => w.post({ id: 'plans', action: 'save', entry, lang: 'en' }, far), ok = { mode: 'day', time: '09:30', days: [5, 1] }, list = async () => (await w.pc()).plans; assert.deepEqual(await list(), []);
+      for (const bad of [null, 'x', [], {}, { mode: 'nope' }, { mode: '__proto__' }, { time: '24:00' }, { time: '9:30' }, { time: ['09:30'] }, { time: '09:30\n' }, { days: [] }, { days: [7] }, { days: [-1] }, { days: ['1'] }, { days: [1, 1] }, { days: [1.5] }, { days: '1' }]) assert.equal((await save(bad && Object.keys(bad).length === 1 && bad !== 'x' ? { ...ok, ...bad } : bad))[0], 400, JSON.stringify(bad));
+      assert.equal((await save({ ...ok, evil: '<b>', done: 'x' }))[0], 200); const [a] = await list(); assert.deepEqual(a, { id: a.id, ...ok, done: '' }); assert.deepEqual(kept(w), [a]); assert.equal((await save({ ...ok, mode: 'play', days: [1] }))[0], 400, 'two modes at once'); assert.equal((await save({ ...ok, id: a.id, time: '08:00' }))[0], 200); assert.deepEqual((await list()).map((p) => [p.id, p.time]), [[a.id, '08:00']]);
+      for (let i = 0; i < 7; i++) assert.equal((await save({ ...ok, mode: 'play', time: `1${i}:00` }))[0], 200); assert.equal((await save({ ...ok, time: '23:00' }))[0], 400, 'eight at most'); assert.equal((await save({ ...ok, id: a.id, time: '23:00' }))[0], 200); assert.equal((await list()).at(-1).id, a.id);
+      assert.equal((await w.post({ id: 'plans', action: 'remove', entry: { id: 'nope' } }))[0], 400); assert.equal((await w.post({ id: 'plans', action: 'save', entry: ok }, viaTailscale('stranger@example.com')))[0], 403);
+      await w.post({ id: 'setup', action: 'mode-remove', app: 'play' }, far); assert.deepEqual((await list()).map((p) => p.id), [a.id]); assert.equal((await w.post({ id: 'plans', action: 'remove', entry: { id: a.id } }, far))[0], 200); assert.deepEqual(kept(w), []);
+    }),
+    it('plans: a file changed by hand', { config: { modes: [{ id: 'day', name: 'Day' }] }, data: { 'data/plans.json': { lang: 'xx', list: [null, DAY, { ...DAY, time: '19:00' }, { ...DAY, id: 'b' }, { ...DAY, id: 'c', mode: 'gone' }, { ...DAY, id: '<b>', time: '20:00' }] } } }, async (w) => { assert.deepEqual((await w.pc()).plans.map((p) => p.id), ['plan-1']); }),
+    ...['{ broken', 'null', '{}'].map((x) => it('plans: a broken file, ' + x, { data: { 'data/plans.json': x } }, async (w) => { assert.deepEqual((await w.pc()).plans, []); assert.match(w.log(), /plans\.json/); })),
     it('night: a quiet PC sleeps', { data: night }, async (w) => { await w.until(async () => (await w.pc()).plan?.auto); assert.equal((await w.pc()).plan.stage, 'wait'); await w.until(() => w.count('sleep')); }),
     it('night: never while somebody is there', { data: night, state: { idle: 0 } }, async (w) => { await sleep(5000); assert.equal(w.count('sleep'), 0); assert.deepEqual((await w.pc()).plan.why, ['someone is at the PC']); }),
     it('night: music, full screen, graphics card, game', { data: night, state: { playing: true, full: true, gpu: 80, game: 7 } }, async (w) => { await sleep(5000); assert.equal(w.count('sleep'), 0); assert.equal((await w.pc()).plan.why.length, 4); }),

@@ -88,7 +88,7 @@ h2{font:500 14px/1.3 var(--big)}
 @media (hover:hover){.pw button:hover:not(:disabled) span{background:var(--fill)}.pw button:hover:not(:disabled){color:var(--ink)}}
 .pw button:active:not(:disabled) span{scale:.94}.pw button:disabled{opacity:.5;cursor:default}
 .pw button:focus-visible{outline:0}.pw button:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
-.count{display:flex;align-items:center;gap:14px;padding:14px}
+.count{display:flex;align-items:center;gap:14px;padding:14px;overflow-wrap:anywhere}
 .ring{position:relative;display:grid;place-items:center;flex:none;width:var(--s,60px);height:var(--s,60px);font-weight:600;font-size:15px}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg;stroke-width:3.2}
 .ring circle{stroke:var(--fill)}.ring circle+circle{stroke:var(--c,var(--ink));transition:stroke-dasharray .6s}
@@ -129,11 +129,12 @@ h2{font:500 14px/1.3 var(--big)}
 .hw>div{display:grid;align-content:start;justify-items:center;gap:8px;text-align:center}
 .hw dt{order:1;font-size:13px;font-weight:500;line-height:1.25}.hw dt small{display:block;font-size:12px;font-weight:400;color:var(--soft)}.hw .warn small{color:var(--warn)}
 
-.pw+.count{margin-top:12px}
+.pw+.count,#modes .count{margin-top:12px}
 #share{margin-bottom:20px}#share .sh{position:static;background:none;padding:14px 8px 0 18px}#share .sh h2{font-size:16px}
 #share blockquote{margin:0;padding:4px 18px 0;color:var(--soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #share .acts{padding:14px}#share .acts .btn:first-child,#wake .btn{background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 0 0 1px var(--edge)}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 20px}.three .btn{padding:0 6px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:4px 16px 0}.days button{height:44px;border-radius:12px;background:var(--bg);text-align:center;font-size:14px;font-weight:500;color:var(--soft)}.days button[aria-pressed=true]{background:var(--on);color:#fff}
 .time{flex:none;height:44px;padding:0 10px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;font-weight:500}
 #linkF{display:flex;align-items:flex-end;gap:8px;padding:10px}
 #linkF textarea{flex:1;min-width:0;min-height:48px;max-height:160px;field-sizing:content;resize:none;line-height:22px;padding:13px 10px 13px 12px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
@@ -585,7 +586,7 @@ let arr = false; // the page is being arranged
 const seen = (id) => !blk(id).classList.contains('off');
 function columns() {
   const dead = offline && !pc; // only what works without the PC
-  for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (dead && id !== 'extra') || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan))); // a countdown can always be cancelled
+  for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (dead && id !== 'extra') || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan) && !(id === 'modes' && pc?.due))); // a countdown can always be cancelled
   const [l, r] = cols(true).map((ids) => ids.filter(seen)), own = (id) => id === 'services' || id === 'logins', has = { pc: l.length > 0, services: r.some(own), programs: r.some((id) => !own(id)) }, open = Object.keys(has).filter((k) => has[k]), nav = document.querySelector('nav');
   COL.forEach((c, i) => { // an empty column is there only to drop a block into
     c.hidden = i >= n || !(arr || cols()[i].some(seen));
@@ -688,7 +689,12 @@ function mode() { // [the id of the mode that is on or '', switching]
 function modes() {
   const l = modeList(), [at, b] = mode(), off = offline || unsure(l) || sent.has('mode') || lin()?.busy || (pc.plan && !loose()) ? ' disabled' : '';
   if (!unsure(l)) paint(peek ?? at);
-  return l.length ? `<div class="rocker" role="group" aria-label="${t`PC mode`}" style="--n:${l.length};--i:${Math.max(0, l.findIndex((m) => m.id === at))}" data-at="${at || 'none'}" data-busy="${b}"><i></i>${l.map((m) => `<button id="m-${m.id}" data-mode="${m.id}" aria-pressed="${at === m.id}" style="${dye(colorOf(m.id))}"${off}><span class="tint">${pic(m.icon)}</span><b>${esc(m.title)}</b></button>`).join('')}</div>${alert(fail.get('mode') || pc.mode?.error, 'padding:10px 6px 0')}` : '';
+  return l.length ? `<div class="rocker" role="group" aria-label="${t`PC mode`}" style="--n:${l.length};--i:${Math.max(0, l.findIndex((m) => m.id === at))}" data-at="${at || 'none'}" data-busy="${b}"><i></i>${l.map((m) => `<button id="m-${m.id}" data-mode="${m.id}" aria-pressed="${at === m.id}" style="${dye(colorOf(m.id))}"${off}><span class="tint">${pic(m.icon)}</span><b>${esc(m.title)}</b></button>`).join('')}</div>${alert(fail.get('mode') || pc.mode?.error, 'padding:10px 6px 0')}${dueCard()}` : '';
+}
+function dueCard() { // a mode on schedule: the countdown, or why it did not start
+  const d = offline ? null : pc.due; if (!d) return '';
+  const left = Math.max(0, Math.ceil((d.at - Date.now()) / 1000)), name = esc(allModes().find((m) => m.id === d.mode)?.title);
+  return `<div class="card count" role="status">${d.why ? '' : ring(left / 60, left, '--warn', 52)}<span class="txt"><span class="nm">${d.why ? t`Mode “${name}” did not start` : t`“${name}” starts in ${left} s`}</span><span class="sub full">${d.why ? esc(tr(d.why)) : t`Modes on a schedule`}</span></span><button class="btn" id="due-x" data-due>${d.why ? t`Close` : t`Cancel`}</button></div>${alert(fail.get('plans'), 'padding:10px 6px 0')}`;
 }
 let peek = null; // the colour that is being chosen is shown at once, even if its mode is not on
 const NOW = { sleep: t('PC going to sleep'), off: t('PC turning off'), restart: t('PC restarting') };
@@ -699,7 +705,7 @@ function power() {
   if (!p) return keys + err;
   const left = Math.max(0, Math.ceil((p.at - Date.now()) / 1000)), can = ['wait', 'timer', 'count'].includes(p.stage);
   const later = { sleep: () => t`PC will sleep when everything is done`, off: () => t`PC will turn off when everything is done` }, soon = { sleep: () => t`PC sleeps in ${left} s`, off: () => t`PC turns off in ${left} s`, restart: () => t`PC restarts in ${left} s` };
-  const [title, sub] = p.stage === 'timer' ? [t`PC sleeps ${when(p.at)}`, t`Sleep timer`] : p.auto && p.stage === 'wait' ? [t`Night: the PC will sleep when everything is done`, p.why.length ? t`Waiting for: ${p.why.map(tr).join(', ')}` : t`All quiet, waiting 20 minutes`] : p.stage === 'count' ? [soon[p.action](), ''] : p.stage === 'wait' ? p.when === 'idle' ? [later[p.action](), p.why.length ? t`Waiting for: ${p.why.map(tr).join(', ')}` : t`All quiet, waiting a couple more minutes`] : [t`Checking what is running`, ''] : p.stage === 'linux' ? [t`Closing Linux`, NOW[p.action]] : [NOW[p.action], ''];
+  const [title, sub] = p.stage === 'timer' ? p.action === 'off' ? [t`PC turns off ${when(p.at)}`, t`Turn-off timer`] : [t`PC sleeps ${when(p.at)}`, t`Sleep timer`] : p.auto && p.stage === 'wait' ? [t`Night: the PC will sleep when everything is done`, p.why.length ? t`Waiting for: ${p.why.map(tr).join(', ')}` : t`All quiet, waiting 20 minutes`] : p.stage === 'count' ? [soon[p.action](), ''] : p.stage === 'wait' ? p.when === 'idle' ? [later[p.action](), p.why.length ? t`Waiting for: ${p.why.map(tr).join(', ')}` : t`All quiet, waiting a couple more minutes`] : [t`Checking what is running`, ''] : p.stage === 'linux' ? [t`Closing Linux`, NOW[p.action]] : [NOW[p.action], ''];
   return `${loose() ? keys : ''}<div class="card count" role="status">${p.stage === 'count' ? ring(left / (p.when === 'now' ? 10 : 60), left, '--warn', 52) : ''}<span class="txt"><span class="nm">${title}</span>${sub ? `<span class="sub full">${esc(sub)}</span>` : ''}</span>${can ? `<button class="btn" id="pw-x" data-pc="cancel">${t`Cancel`}</button>` : ''}</div>${err}`;
 }
 function media() {
@@ -717,12 +723,15 @@ function hw() {
 const ready = () => (pc ? pc.wake : localStorage.wake === '1'); // remembered here too: with the PC off there is nobody to ask
 function extra() {
   const e = fail.get('push'), txt = (name, sub, bad) => `<span class="txt"><span class="nm">${name}</span><span class="sub full${bad ? ' bad' : ''}">${esc(sub)}</span></span>`;
-  return `<div class="row"><div class="main"><span class="ic">${I.bell()}</span>${txt(t`Notifications here`, e ? tr(e) : t`A minute before the PC sleeps, and if it could not`, e)}</div><button class="tg" role="switch" id="pushB" aria-checked="${!!pushOn}" aria-busy="${sent.has('push')}" aria-label="${t`Notifications on this device`}" data-push${sent.has('push') || offline || pushOn === null ? ' disabled' : ''}><i></i></button></div>`
+  return `<div class="row"><div class="main"><span class="ic">${I.bell()}</span>${txt(t`Notifications here`, e ? tr(e) : t`A minute before the PC sleeps, turns off or a mode starts by itself, and if it could not`, e)}</div><button class="tg" role="switch" id="pushB" aria-checked="${!!pushOn}" aria-busy="${sent.has('push')}" aria-label="${t`Notifications on this device`}" data-push${sent.has('push') || offline || pushOn === null ? ' disabled' : ''}><i></i></button></div>`
     + (pc?.phone.wake ? `<div class="row"><button class="main" id="x-wake" data-sheet="wake" aria-haspopup="dialog"><span class="ic">${I.power()}</span>${txt(t`Wake the PC from your phone`, ready() ? t`All set` : t`Set up once`)}${ready() ? I.check('ok') : I.right('go')}</button></div>` : '')
     + (pc?.phone.send ? `<div class="row"><button class="main" id="x-send" data-sheet="send" aria-haspopup="dialog"><span class="ic">${I.send()}</span>${txt(t`Send to the PC`, t`With “Share” on your phone`)}${I.right('go')}</button></div>` : '')
     + (pc?.sched ? `<div class="row"><button class="main" id="x-sched" data-sheet="sched" aria-haspopup="dialog"><span class="ic">${I.clock()}</span>${txt(t`Schedule`, schedSub())}${I.right('go')}</button></div>` : '');
 }
-const schedSub = () => { const s = pc.sched; return s.night && s.morning ? t`Sleep from ${s.sleep}, wake at ${s.wake}` : s.night ? t`Sleep from ${s.sleep}` : s.morning ? t`Wake at ${s.wake}` : t`Off`; };
+const schedSub = () => { const s = pc.sched, n = pc.extras.plan ? pc.plans.length : 0; return [s.night && s.morning ? t`Sleep from ${s.sleep}, wake at ${s.wake}` : s.night ? t`Sleep from ${s.sleep}` : s.morning ? t`Wake at ${s.wake}` : n ? '' : t`Off`, n && t`Modes: ${n}`].filter(Boolean).join('. '); };
+const WEEK = [1, 2, 3, 4, 5, 6, 0], dayName = (d, weekday) => new Date(2023, 0, 1 + d).toLocaleDateString(LOC, { weekday }); // the 1st of January 2023 was a Sunday
+const daysOf = (l) => { const k = WEEK.filter((d) => l.includes(d)); return !k.length ? t`Choose at least one day` : k.length === 7 ? t`every day` : k.join() === '1,2,3,4,5' ? t`weekdays` : k.join() === '6,0' ? t`weekends` : k.map((d) => dayName(d, 'short')).join(', '); };
+let draft = null; // the entry of the schedule that is being edited: { id, mode, time, days }
 const intent = (u, scheme) => `intent:${u}#Intent;scheme=${scheme};package=ch.rmy.android.http_shortcuts;end`;
 function wake() {
   const b = (text) => (ANDROID ? `<button class="btn" data-wake>${text}</button>` : '');
@@ -787,7 +796,15 @@ function pcSheet(id) {
   if (id === 'sched') {
     const s = pc.sched, off = offline || sent.has('schedule') ? ' disabled' : '', row = (k, tk, name, sub) => `<div class="row"><div class="main"><span class="txt"><span class="nm">${name}</span><span class="sub full">${sub}</span></span></div><input class="time" type="time" id="sc-${tk}" data-sched-time="${tk}" value="${s[tk]}" aria-label="${name}"${off} required><button class="tg" role="switch" id="sc-${k}" data-sched="${k}" aria-checked="${s[k]}" aria-label="${name}"${off}><i></i></button></div>`;
     return `${head(t`Schedule`)}<div style="padding:4px 4px 0">${row('night', 'sleep', t`Sleep at night`, t`Not before this time`)}${row('morning', 'wake', t`Wake in the morning`, t`At this time every day`)}${s.morning ? `<div class="row"><div class="main"><span class="txt"><span class="nm">${t`And turn on`}</span><span class="sub full">${t`If nobody is at the PC`}</span></span></div><select class="pick" id="sc-start" aria-label="${t`And turn on`}"${off}>${[['', t`Nothing`], ...(lin() ? [['linux', 'Linux']] : []), ...allModes().map((m) => [m.id, esc(m.title)])].map(([v, n]) => `<option value="${v}"${v === s.start ? ' selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}</div>${alert(fail.get('schedule'))}
-      <p class="what" style="padding:14px 20px 24px">${t`At night Flick waits for 20 minutes in a row when nobody touches the PC, plays, listens to music or watches a video. A minute before sleep a warning appears on the PC's screen. If you tap “Cancel”, the PC won't go to sleep again that night. If you turn the PC off with “Turn off”, it won't start by itself in the morning.`}</p>`;
+      <p class="what" style="padding:14px 20px 24px">${t`At night Flick waits for 20 minutes in a row when nobody touches the PC, plays, listens to music or watches a video. A minute before sleep a warning appears on the PC's screen. If you tap “Cancel”, the PC won't go to sleep again that night. If you turn the PC off with “Turn off”, it won't start by itself in the morning.`}</p>${pc.extras.plan ? `<h3 style="padding-top:0">${t`Modes on a schedule`}</h3><div style="padding:0 4px">${pc.plans.map((p) => { const m = allModes().find((x) => x.id === p.mode); return m ? nav('plan:' + p.id, tile(m.icon), `${p.time} ${esc(m.title)}`, daysOf(p.days)) : ''; }).join('')}</div>
+      <div class="acts" style="padding-top:12px">${!pc.modes.length ? `<button class="btn" id="addM" data-to="modes">${I.plus()}${t`Add a mode`}</button>` : pc.plans.length < 8 ? `<button class="btn dark" id="addS" data-to="plan:"${offline ? ' disabled' : ''}>${I.plus()}${t`Add`}</button>` : `<p class="note" style="padding:0">${t`Eight entries is the most.`}</p>`}</div>
+      <p class="what" style="padding:14px 20px 24px">${t`A minute before, a notice with “Cancel” appears. If a game is running or something must not be closed, the mode does not start and you see why. If the PC is asleep or off at that time, nothing happens until the next time.`}</p>` : ''}`;
+  }
+  if (id.startsWith('plan:')) {
+    const off = offline || sent.has('plans') ? ' disabled' : '', row = (name, control) => `<div class="row"><div class="main" style="min-height:58px"><span class="txt nm">${name}</span></div>${control}</div>`;
+    return `${sub(t`Mode on a schedule`, 'sched')}<form id="planF"><div style="padding:4px 12px 0 4px">${row(t`Mode`, `<select class="pick" id="pl-mode" aria-label="${t`Mode`}">${allModes().map((m) => `<option value="${m.id}"${m.id === draft.mode ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>`)}${row(t`Time`, `<input class="time" type="time" id="pl-time" value="${draft.time}" aria-label="${t`Time`}" required>`)}</div>
+      <h3 id="pl-days">${t`Days`}</h3><div class="days" role="group" aria-labelledby="pl-days">${WEEK.map((d) => `<button type="button" id="pl-${d}" data-day="${d}" aria-pressed="${draft.days.includes(d)}" aria-label="${dayName(d, 'long')}">${dayName(d, 'short')}</button>`).join('')}</div><p class="note" role="status" style="padding:8px 20px 0">${daysOf(draft.days)}</p>
+      <div class="acts" style="padding-bottom:24px">${alert(fail.get('plans'), 'padding:0')}<button class="btn dark" id="pl-save"${draft.days.length ? off : ' disabled'}>${t`Save`}</button>${draft.id ? `<button class="btn" type="button" id="pl-rm" data-rmplan="${draft.id}"${off}>${t`Remove`}</button>` : ''}</div></form>`;
   }
   if (id === 'send') return `${head(t`Send to the PC`)}<p class="what">${t`A link, text, photo or any file goes to the PC. It works through HTTP Shortcuts, a free Android app.`}</p>
     <ol class="steps"><li>${t`Install the HTTP Shortcuts app on your phone.`}</li><li>${t`Tap “Add the button” and confirm the import in the app. Tailscale must be on.`}</li><li>${t`In any app tap “Share” and choose HTTP Shortcuts. Files go straight to the PC. For a link or text Flick opens, tap what to do with it.`}</li></ol>
@@ -801,7 +818,7 @@ function pcSheet(id) {
   const k = id.slice(3), act = openNow();
   const [title, text, now, anyway] = { sleep: [t`Put the PC to sleep?`, t`Open apps stay as they are. Wakes up in a few seconds.`, t`Sleep now`, t`Sleep anyway`], off: [t`Turn off the PC?`, (lin()?.on ? t`Linux closes, and everything running in it stops.` + ' ' : '') + t`Your open apps and tabs come back when you turn the PC on.`, t`Turn off now`, t`Turn off anyway`], restart: [t`Restart the PC?`, t`All apps will close, and unsaved work may block the restart. Flick comes back once Windows has signed in to your account. If Windows doesn't do that by itself, you have to sign in at the PC.`, t`Restart now`, t`Restart anyway`] }[k];
   return `${head(title)}<p class="what">${text}</p>${act.length ? `<h3>${t`Running now`}</h3><p class="now wait">${esc(act.join(', '))}</p>` : ''}
-    <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="pcNow" data-pc="${k}" data-when="now">${act.length ? anyway : now}</button>${k !== 'restart' ? `<button class="btn" id="pcIdle" data-pc="${k}" data-when="idle">${t`When everything is done`}</button><p class="note" style="padding:0">${k === 'off' ? t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and turns the PC off. It can't see other games and apps.` : t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and puts the PC to sleep. It can't see other games and apps.`}${pc?.services ? ' ' + t`It also waits for what your services report as running.` : ''}</p>` : ''}</div>${k === 'sleep' ? `<h3 style="padding-top:0">${t`Sleep timer`}</h3><div class="three" style="padding-top:8px">${[30, 60, 90].map((m) => `<button class="btn" id="tm-${m}" data-pc="sleep" data-when="timer" data-min="${m}">${t`${m} min`}</button>`).join('')}</div><p class="note" style="padding:10px 20px 24px">${t`The PC goes to sleep at that time even if something is still running.`}</p>` : ''}`;
+    <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="pcNow" data-pc="${k}" data-when="now">${act.length ? anyway : now}</button>${k !== 'restart' ? `<button class="btn" id="pcIdle" data-pc="${k}" data-when="idle">${t`When everything is done`}</button><p class="note" style="padding:0">${k === 'off' ? t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and turns the PC off. It can't see other games and apps.` : t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and puts the PC to sleep. It can't see other games and apps.`}${pc?.services ? ' ' + t`It also waits for what your services report as running.` : ''}</p>` : ''}</div>${k === 'sleep' || (k === 'off' && pc?.extras.timer) ? `<h3 style="padding-top:0">${k === 'off' ? t`Turn-off timer` : t`Sleep timer`}</h3><div class="three" style="padding-top:8px">${[30, 60, 90].map((m) => `<button class="btn" id="tm-${m}" data-pc="${k}" data-when="timer" data-min="${m}">${t`${m} min`}</button>`).join('')}</div><p class="note" style="padding:10px 20px 24px">${k === 'off' ? t`The PC turns off at that time even if something is still running.` : t`The PC goes to sleep at that time even if something is still running.`}</p>` : ''}`;
 }
 function gamesCard() { // a phone swipes through all of them, a big screen shows the last played ones
   const l = win.games, fit = Math.max(3, Math.floor(($('games').clientWidth - 18) / 118)), show = games || PHONE.matches ? l : l.slice(0, 2 * fit);
@@ -867,6 +884,7 @@ async function setSched(change) {
 document.addEventListener('change', async (e) => {
   const x = e.target, k = x.dataset?.schedTime;
   if (x.id === 'sc-start') { await setSched({ start: x.value }); x.value = pc.sched.start; } // if it was refused, the old choice comes back
+  if (x.id === 'pl-mode') draft.mode = x.value; if (x.id === 'pl-time') draft.time = x.value;
   if (x.id === 'volM') { await saveMode(x.dataset.m, { volume: x.value === '' ? null : Number(x.value) }); x.value = pc.modes.find((m) => m.id === x.dataset.m)?.volume ?? ''; }
   if (!k) return; if (e.target.value) setSched({ [k]: e.target.value }); else e.target.value = pc.sched[k];
 });
@@ -988,9 +1006,10 @@ const once = (fn) => { let p = null; return () => (p ??= fn().finally(() => { p 
 const kind = (k) => (/^(win|svc):/.exec(k)?.[1] ?? 'pc');
 const settle = (t, of) => /* what was clicked before this answer is in it */ { for (const [k, v] of sent) if (v.at < t && kind(k) === of) sent.delete(k); };
 const loadWin = once(async () => { const t = Date.now(); try { win = await get('/api/windows'); winErr = null; settle(t, 'win'); } catch (e) { winErr = e.message; } render(); });
-const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if (pc?.mode?.busy && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (t0 >= savedAt) common = pc.look; /* asked earlier: it may not know what was saved here */ sync(); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
+const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if ((pc?.mode?.busy || (counting() && !next.due)) && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (t0 >= savedAt) common = pc.look; /* asked earlier: it may not know what was saved here */ sync(); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
 const loadSvc = once(async () => { const t = Date.now(); try { svc = await get('/api/services'); settle(t, 'svc'); } catch { /* loadPc tells when the PC is gone */ } render(); });
 const sends = (of) => [...sent.keys()].some((k) => kind(k) === of && k !== 'push');
+const counting = () => !!pc?.due && !pc.due.why; // why it did not start may stay on the page for hours
 const anyBusy = () => sends('pc') || lin()?.busy || pc?.mode?.busy;
 const svcBusy = () => sends('svc') || svc?.groups.some((g) => g.busy || g.backup?.busy);
 const winBusy = () => sends('win') || win?.apps.some((a) => a.busy);
@@ -998,9 +1017,9 @@ setInterval(() => {
   if (document.hidden) return;
   const n = Date.now();
   if (n - lastW > (winBusy() ? 1500 : 45000)) { lastW = n; loadWin(); }
-  if (n - lastP > (offline ? 3000 : pc?.plan || anyBusy() ? 1500 : 5000)) { lastP = n; loadPc(); }
+  if (n - lastP > (offline ? 3000 : pc?.plan || counting() || anyBusy() ? 1500 : 5000)) { lastP = n; loadPc(); }
   if (pc?.services && !offline && n - lastS > (svcBusy() ? 1500 : 10000)) { lastS = n; loadSvc(); }
-  if (anyBusy() || winBusy() || svcBusy() || pc?.plan || waking) render();
+  if (anyBusy() || winBusy() || svcBusy() || pc?.plan || counting() || waking) render();
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastW = lastP = Date.now(); lastS = 0; loadWin(); loadPc(); } });
 
@@ -1038,12 +1057,15 @@ document.addEventListener('click', (e) => {
   else if (d.share) share(d.share);
   else if (d.extra) { const v = !pc.extras[d.extra]; quick('extras', { action: d.extra, value: v }, () => { pc.extras[d.extra] = v; }); }
   else if (d.sched) setSched({ [d.sched]: !pc.sched[d.sched] });
+  else if (d.day) { const k = Number(d.day); draft.days = draft.days.includes(k) ? draft.days.filter((x) => x !== k) : [...draft.days, k]; render(); }
+  else if (d.rmplan) setPlan('remove');
+  else if ('due' in d) quick('plans', { action: 'cancel' }, () => { pc.due = null; });
   else if (d.ready) quick('wake', { action: 'ready', value: d.ready === '1' });
   else if ('wake' in d) { waking = Date.now(); render(); location.href = intent('//' + WAKE_ID, 'http-shortcuts'); }
   else if ('mem' in d) { memOpen = !memOpen; render(); }
   else if (d.sheet) { sel = d.sheet; if (sel === 'add') listPrograms(); render(); $('sheet').showModal(); $('sheet').scrollTop = 0; }
   else if (d.to === 'arrange') { $('sheet').close(); arrange(true); }
-  else if (d.to) { sel = d.to; peek = null; fail.delete('setup'); if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
+  else if (d.to) { sel = d.to; peek = null; fail.delete('setup'); fail.delete('plans'); if (sel.startsWith('plan:')) draft = structuredClone(pc.plans.find((p) => 'plan:' + p.id === sel)) ?? { mode: pc.modes[0].id, time: '18:00', days: WEEK }; if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
   else if (d.lang) { localStorage.lang = d.lang; location.reload(); }
   else if (d.theme) { localStorage.theme = d.theme; theme(d.theme); themeB(); keep(); render(); }
   else if ('hue' in d) { peek = d.hue; view.colors = { ...view.colors, [d.hue]: d.h === 'white' ? d.h : Number(d.h) }; keep(); render(); }
@@ -1066,7 +1088,8 @@ document.addEventListener('click', (e) => {
 $('logC').innerHTML = I.x(); $('logR').innerHTML = I.redo(); $('logC').onclick = () => $('log').close(); $('logR').onclick = loadLog;
 $('sheet').addEventListener('close', () => { sel = peek = null; render(); });
 const edit = (id, change) => { const a = win.apps.find((x) => x.id === id); return quick('setup', { action: 'edit', app: id, name: a.name, confirm: a.confirm, keep: a.keep, ...change }, () => loadWin()); };
-$('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); if (e.target.id === 'modeF') saveMode(e.target.dataset.m, { name: $('modeI').value.trim() }); });
+const setPlan = (action) => quick('plans', { action, entry: draft, lang: LANG }, async () => { await loadPc(); await loadPc(); sel = 'sched'; }); // twice: the first may have been asked before the change
+$('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'planF') setPlan('save'); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); if (e.target.id === 'modeF') saveMode(e.target.dataset.m, { name: $('modeI').value.trim() }); });
 $('sheet').addEventListener('input', (e) => { if (e.target.id === 'findI') { find = e.target.value; render(); } });
 const TABS = { pc: t('PC'), services: t('Services'), programs: t('Apps') };
 function tab(want = location.hash.slice(1)) {

@@ -43,6 +43,8 @@ export function nightOf(now, from, to) {
   const d = new Date(now); if (at < mins(from)) d.setDate(d.getDate() - 1); // after midnight
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
+// The moment after `from` and up to `to` when an entry { time, days } is due; undefined if there is none. A time that the clock skips or shows twice (summer time) is one moment, too.
+export const dueAt = ({ time, days }, from, to) => [from, to].map((d) => new Date(d).setHours(...time.split(':').map(Number), 0, 0)).find((at) => at > from && at <= to && days.includes(new Date(at).getDay()));
 export const minutesSince = (now, time) => (now.getHours() * 60 + now.getMinutes() - mins(time) + 1440) % 1440;
 
 let last = null;

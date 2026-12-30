@@ -8,7 +8,7 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 
 ![Flick on a phone: Music mode, light theme, a colour for each mode, arranging the page](docs/phone.webp)
 
-- **Power:** sleep, turn off, restart, a sleep timer, sleep at night when nobody uses the PC, wake in the morning. Flick checks for a running game first.
+- **Power:** sleep, turn off, restart, a timer for sleep or turning off, modes at a set time, sleep at night when nobody uses the PC, wake in the morning. Flick checks for a running game first.
 - **Programs:** open and close the ones you choose, see how much memory they take, choose what starts with Windows.
 - **Modes:** one tap closes what gets in the way of a game, or opens what you need for work. Play and Work are there from the start; rename them, change what they do, add two more.
 - **Steam:** start an installed game.
@@ -80,6 +80,7 @@ The button with the sliders at the top right.
 - **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
 - **Colors.** One for each mode and one for the time when none is on.
 - **Programs.** Rename and remove them. New ones from the Start menu are added on the PC itself.
+- **Extras.** Switches for things you may not need, such as modes on a schedule and the turn-off timer.
 - **Language, theme, gauges.**
 
 The theme, colours, blocks and gauges are the same on all your devices: change them on one, and the others follow within a few seconds. To set up one device differently, turn off **Same look on all devices** on it. The language is chosen on each device, programs and modes are the same everywhere.
@@ -111,7 +112,7 @@ Waking works only from the home network. The PC must support Wake-on-LAN: turn i
 
 ### Notifications
 
-Turn on **Notifications here** on each device. A message comes a minute before a planned sleep, and when the PC could not sleep. It goes through the push service of your browser (Google, Mozilla, Apple or Microsoft) and is encrypted, so the service does not see the text. On an iPhone, add Flick to the home screen first.
+Turn on **Notifications here** on each device. A message comes a minute before the PC sleeps, turns off or a mode starts by itself, and when that did not work. It goes through the push service of your browser (Google, Mozilla, Apple or Microsoft) and is encrypted, so the service does not see the text. On an iPhone, add Flick to the home screen first.
 
 ## Settings
 
@@ -158,6 +159,8 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `volume` | Optional. 0 to 100 |
 
 What a mode does not name stays as it is. A mode is lit while everything in it is the way the mode wants it. If a mode would stop something that is running in Linux, Flick asks first. A mode without anything to do has no button. In **Schedule** you can choose what starts after waking in the morning: nothing, Linux or a mode.
+
+There you can also let a mode start by itself at a set time on chosen days. A minute before, the PC and your devices show a notice, and you can cancel. If a game, a program that is set to ask before closing, or something in your services is running, the mode does not start and Flick tells you why. What the PC slept through is not caught up on.
 
 ### Programs by hand
 
