@@ -183,7 +183,7 @@ export function createServices({ list, inLinux, file, log, dry, sleep }) {
     const [r] = await ask([kind === 'container' ? `docker logs --tail 200 --timestamps -- ${q(name)} 2>&1 | sort` : `journalctl --user -u ${q(name)} -n 200 --no-pager -o short-iso`, 10]);
     return [200, r.out || r.err || 'The log is empty'];
   }
-  return { view, running, act, login, logs, fresh: () => fresh(true), save, busy: () => busy.size > 0, list };
+  return { view, running, act, login, logs, fresh: () => fresh(true), save, busy: (id) => (id ? busy.has(id) || busy.has(id + '/backup') : busy.size > 0), list };
 }
 
 // Decides what is worth a message. Fed with one look a minute.

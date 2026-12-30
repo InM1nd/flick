@@ -185,7 +185,7 @@ async function act({ id, action, force }) {
   const app = typeof id === 'string' && id.startsWith('win:') ? appById.get(id.slice(4)) : null;
   if (!(app || (id === 'linux' && LINUX.enabled)) || !['on', 'off'].includes(action)) return [400, 'No such action'];
   if (busy.has(id)) return [409, 'Wait, the previous action is still running'];
-  if (id === 'linux' && action === 'off' && services && (await linuxUp().catch(() => false))) { // the page may be out of date, so this is checked here, right before the switch
+  if (id === 'linux' && action === 'off' && services && (await linuxUp().catch(() => true))) { // the page may be out of date, so this is checked here, right before the switch
     if (services.busy()) return [409, 'Wait, an action in Linux is still running'];
     const r = force === true ? [] : await services.running();
     if (r.length) return [409, `Running now: ${r.join(', ')}. Tap again to continue anyway.`];
@@ -309,7 +309,7 @@ setInterval(() => {
 
 // ---------- schedule ----------
 const SCHED = path.join(DATA, 'schedule.json'), TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-let sched = { night: false, morning: false, sleep: '02:00', wake: '07:00', start: 'linux', lang: 'en' }; // start: what the morning turns on, "linux", the id of a mode or nothing
+let sched = { night: false, morning: false, sleep: '02:00', wake: '07:00', start: '', lang: 'en' }; // start: what the morning turns on, "linux", the id of a mode or nothing
 try { sched = { ...sched, ...JSON.parse(readFileSync(SCHED, 'utf8')) }; } catch { /* never set */ }
 let skipNight = null, morningDone = null; // cancelled for this night; the day whose morning is done
 const armWake = (on, time = sched.wake) => helper('waketask', { on, time }, 40_000);
@@ -360,30 +360,41 @@ async function pcView(here) {
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: MODES, mode: lastMode, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`,
+    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`,
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
-let lastMode = null; // two modes may fit at once, then the one that was chosen is lit
+let modeRun = null; // the last mode that was chosen: { id, busy: not everything has switched yet, error }. Two modes may fit at once, then this one is lit
 async function modeAct({ action, force }) {
   const m = MODES.find((x) => x.id === action); if (!m) return [400, 'No such action'];
   if (plan && !loose()) return [409, 'The PC is just turning off'];
   const ids = (l, pre) => l.filter((id) => id.startsWith(pre)), linux = !LINUX.enabled ? null : m.off.includes('linux') ? 'off' : m.on.some((id) => !id.startsWith('win:')) ? 'on' : null; // a service needs Linux
   const inside = !LINUX.enabled || linux === 'off' ? [] : ['off', 'on'].flatMap((action) => ids(m[action], 'svc:').map((id) => ({ id, action })));
-  const stops = inside.filter((x) => x.action === 'off').map((x) => x.id.slice(4)), cut = stops.length && force !== true && (await linuxUp().catch(() => false)) ? await services.running(stops) : [];
+  const stops = inside.filter((x) => x.action === 'off').map((x) => x.id.slice(4)), cut = stops.length && force !== true && (await linuxUp().catch(() => true)) ? await services.running(stops) : [];
   if (cut.length) return [409, `Running now: ${cut.join(', ')}. Tap again to continue anyway.`];
-  if (linux && (await linuxUp().catch(() => null)) !== (linux === 'on')) { const r = await act({ id: 'linux', action: linux, force }); if (r[0] !== 202) return r; }
-  lastMode = m.id;
+  const turns = linux && (await linuxUp().catch(() => null)) !== (linux === 'on');
+  if (turns) { const r = await act({ id: 'linux', action: linux, force }); if (r[0] !== 202) return r; }
+  const mine = modeRun = { id: m.id, busy: true, error: null }, held = (id) => (id.startsWith('svc:') ? services.busy(id.slice(4)) : busy.has(id));
+  // One thing. If it is still switching from the mode before, its turn comes after that, unless another mode is chosen meanwhile. Ends when it has switched.
+  const go = async ({ id, action }) => {
+    for (let waited = false; modeRun === mine; waited = true) {
+      const now = waited && action === 'off' && id.startsWith('svc:') ? await services.running([id.slice(4)]) : []; // the answer from before the wait is out of date
+      const [code, text] = now.length ? [409, `Running now: ${now.join(', ')}. Tap again to continue anyway.`] : await act({ id, action });
+      if (code === 202) { while (held(id)) await sleep(250); return; }
+      if (!text.startsWith('Wait')) { log(`mode ${m.id}: ${id} ${action}: ${text}`); mine.error = text; setTimeout(() => { mine.error = null; }, 10 * MIN).unref(); return; }
+      await sleep(500);
+    }
+  };
   const keep = (id) => appById.get(id.slice(4))?.keepDuringGame, game = ids(m.off, 'win:').some(keep) ? await steamGame().catch(() => 'unknown') : null;
-  // Still switching from the mode before: its turn comes after that, unless yet another mode is chosen meanwhile.
-  const go = async (x) => { while (lastMode === m.id) { const [code, text] = await act(x); if (code === 409 && text.startsWith('Wait')) { await sleep(500); continue; } if (code !== 202) log(`mode ${m.id}: ${x.id} ${x.action}: ${text}`); return; } };
-  for (const id of ids(m.off, 'win:')) if (!(game && keep(id))) go({ id, action: 'off' });
-  for (const id of ids(m.on, 'win:')) go({ id, action: 'on' });
+  const programs = [...ids(m.off, 'win:').filter((id) => !(game && keep(id))).map((id) => ({ id, action: 'off' })), ...ids(m.on, 'win:').map((id) => ({ id, action: 'on' }))];
   if (m.volume !== null) helper('volume', { value: m.volume }).catch((e) => log('mode volume: ' + e.message));
-  if (inside.length) (async () => { // after the answer: Linux may need half a minute to start
+  const rest = async () => {
     while (busy.has('linux')) await sleep(500);
-    for (const x of inside) await go(x);
-  })().catch((e) => log('mode: ' + e.message));
+    if (turns && errors.has('linux')) return; // the Linux block shows it
+    if (turns && inside.length) for (const end = Date.now() + 2 * MIN; Date.now() < end && modeRun === mine; await sleep(1000)) if ((await services.fresh().catch(() => null))?.groups.every((g) => g.state !== 'wait')) break; // Docker starts later than Linux
+    for (const x of inside) if (x.action === 'on' || (await linuxUp().catch(() => true))) await go(x);
+  };
+  Promise.all([...programs.map(go), rest()]).catch((e) => { log('mode: ' + e.message); mine.error = e.message.slice(0, 300); }).finally(() => { mine.busy = false; });
   return [202, 'ok'];
 }
 // "Modes" and "Programs" on the page. Adding a program gives everybody with access a button for it, so that is possible only on the PC itself, and only from the Start menu list.
@@ -393,7 +404,7 @@ const HERE_ONLY = [403, 'This can be changed only on the PC itself'];
 async function setupAct({ action, key, app, ...b }, here) {
   // A mode can only switch what has a switch already, so any device may change it. The whole mode comes, change() checks it.
   if (action === 'mode' && isObject(b.mode)) {
-    const { id = [1, 2, 3, 4].map((n) => 'mode-' + n).find((x) => !MODES.some((m) => m.id === x)), ...m } = b.mode;
+    const { id = 'mode-' + Date.now().toString(36), ...m } = b.mode; // never used twice: the schedule and the colours know a mode by its id
     use(change((c) => { const l = (c.modes ??= []), i = l.findIndex((x) => x.id === id); if (i < 0) l.push({ id, ...m }); else l[i] = { id, ...m }; }));
     return [200, id];
   }

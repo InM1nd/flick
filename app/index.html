@@ -605,18 +605,18 @@ function stands(id) { // [is it on, is it switching]. What is on its way counts 
   const x = id === 'linux' ? lin() : id.startsWith('win:') ? win?.apps.find((a) => 'win:' + a.id === id) : svcOf(id), b = x && busyOf(id, x.busy);
   return [b ? b.action !== 'off' : !!(id.startsWith('svc:') ? x && x.state !== 'off' : x?.on), !!b];
 }
+const unsure = (l) => !win || (!svc && !!pc.services && l.some((m) => [...m.on, ...m.off].some((id) => id.startsWith('svc:')))); // the first answer is still on its way
 function mode() { // [the id of the mode that is on or '', switching]
-  const l = modeList(), last = l.find((m) => m.id === pc.mode), s = sent.get('mode')?.action, to = lin()?.busy?.action;
-  if (s) return [s, true]; if (!win) return ['', false];
-  if (to && last && linuxIn(last) === to) return [last.id, true]; // its services come after Linux
+  const l = modeList(), last = l.find((m) => m.id === pc.mode?.id), s = sent.get('mode')?.action;
+  if (s) return [s, true]; if (last && pc.mode.busy) return [last.id, true]; if (unsure(l)) return ['', false];
   const fits = (m) => m.on.every((id) => stands(id)[0]) && m.off.every((id) => !stands(id)[0] || (pc.game && win.apps.some((a) => 'win:' + a.id === id && a.keep)));
   const m = last && fits(last) ? last : l.find((x) => x.on.length + x.off.length && fits(x));
-  return [m?.id ?? '', !!to || !!m && [...m.on, ...m.off].some((id) => stands(id)[1])];
+  return [m?.id ?? '', !!lin()?.busy || !!m && [...m.on, ...m.off].some((id) => stands(id)[1])];
 }
 function modes() {
-  const l = modeList(), [at, b] = mode(), off = offline || !win || b || (pc.plan && !loose()) ? ' disabled' : '';
-  if (win) paint(peek ?? at);
-  return l.length ? `<div class="rocker" role="group" aria-label="${t`PC mode`}" style="--n:${l.length};--i:${Math.max(0, l.findIndex((m) => m.id === at))}" data-at="${at || 'none'}" data-busy="${b}"><i></i>${l.map((m) => `<button id="m-${m.id}" data-mode="${m.id}" aria-pressed="${at === m.id}" style="${dye(colorOf(m.id))}"${off}><span class="tint">${pic(m.icon)}</span><b>${esc(m.title)}</b></button>`).join('')}</div>${alert(fail.get('mode'), 'padding:10px 6px 0')}` : '';
+  const l = modeList(), [at, b] = mode(), off = offline || unsure(l) || sent.has('mode') || lin()?.busy || (pc.plan && !loose()) ? ' disabled' : '';
+  if (!unsure(l)) paint(peek ?? at);
+  return l.length ? `<div class="rocker" role="group" aria-label="${t`PC mode`}" style="--n:${l.length};--i:${Math.max(0, l.findIndex((m) => m.id === at))}" data-at="${at || 'none'}" data-busy="${b}"><i></i>${l.map((m) => `<button id="m-${m.id}" data-mode="${m.id}" aria-pressed="${at === m.id}" style="${dye(colorOf(m.id))}"${off}><span class="tint">${pic(m.icon)}</span><b>${esc(m.title)}</b></button>`).join('')}</div>${alert(fail.get('mode') || pc.mode?.error, 'padding:10px 6px 0')}` : '';
 }
 let peek = null; // the colour that is being chosen is shown at once, even if its mode is not on
 const NOW = { sleep: t('PC going to sleep'), off: t('PC turning off'), restart: t('PC restarting') };
@@ -758,8 +758,9 @@ async function quick(id, body, after) {
   const k = id === 'auto' ? 'auto:' + body.action : id;
   fail.delete(id); sent.set(k, { action: body.action, to: body.value, since: Date.now(), at: Infinity }); render();
   let r = null;
-  try { r = await post('/api/action', { id, ...body }); if (after) await after(r); } catch (e) { fail.set(id, e.message); if (e.code === 409) again.set(same, Date.now()); }
-  sent.delete(k); lastP = 0; if (id === 'setup') { await loadPc(); await loadPc(); } /* the first may have been asked before the change, and the next edit builds on the answer */ else if (id !== 'sound') loadPc(); render();
+  try { r = await post('/api/action', { id, ...body }); if (after) await after(r); } catch (e) { fail.set(id, e.message); if (e.code === 409 && e.message.startsWith('Running now')) again.set(same, Date.now()); }
+  if (id === 'setup') { await loadPc(); await loadPc(); } // the first may have been asked before the change, and the next edit builds on the answer
+  sent.delete(k); lastP = 0; if (id !== 'setup' && id !== 'sound') loadPc(); render();
   return !!r;
 }
 
@@ -840,9 +841,9 @@ const LOSE = () => {
   return svc?.live ? [svc.active.length && t`Running now, will be cut off: ${svc.active.map(tr).join(', ')}.`, on.length && t`These services stop: ${on.join(', ')}.`, t`Anything else in Linux stops too.`].filter(Boolean).join('\n\n') : t`Everything running in Linux will stop. Flick can't see what that is.`;
 };
 async function setMode(id) {
-  const m = modeList().find((x) => x.id === id), stops = linuxIn(m) === 'off' && lin()?.on, gone = stops ? [] : m.off.filter((k) => k.startsWith('svc:') && stands(k)[0]).map(nameOf);
+  const m = modeList().find((x) => x.id === id), stops = linuxIn(m) === 'off' && lin()?.on, force = stops && !!svc?.active.length, /* only what the question names may be cut off */ gone = stops ? [] : m.off.filter((k) => k.startsWith('svc:') && stands(k)[0]).map(nameOf);
   if ((stops || gone.length) && !(await ask(t`Turn on “${m.title}”?`, stops ? LOSE() : t`These services stop: ${gone.join(', ')}.`, t`Turn on`))) return;
-  await quick('mode', { action: id, ...(stops && svc?.active.length && { force: true }) }, async () => { pc.mode = id; await loadPc(); await loadWin(); }); lastS = 0;
+  await quick('mode', { action: id, ...(force && { force }) }, async () => { await loadPc(); await loadPc(); });
 }
 const saveMode = (id, change) => { const { title, ...m } = allModes().find((x) => x.id === id); return quick('setup', { action: 'mode', mode: { ...m, ...change } }); };
 // ---------- notifications ----------
@@ -911,10 +912,10 @@ const once = (fn) => { let p = null; return () => (p ??= fn().finally(() => { p 
 const kind = (k) => (/^(win|svc):/.exec(k)?.[1] ?? 'pc');
 const settle = (t, of) => /* what was clicked before this answer is in it */ { for (const [k, v] of sent) if (v.at < t && kind(k) === of) sent.delete(k); };
 const loadWin = once(async () => { const t = Date.now(); try { win = await get('/api/windows'); winErr = null; settle(t, 'win'); } catch (e) { winErr = e.message; } render(); });
-const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { pc = await get('/api/pc', pc ? 9000 : 5000); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
+const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if (pc?.mode?.busy && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
 const loadSvc = once(async () => { const t = Date.now(); try { svc = await get('/api/services'); settle(t, 'svc'); } catch { /* loadPc tells when the PC is gone */ } render(); });
 const sends = (of) => [...sent.keys()].some((k) => kind(k) === of && k !== 'push');
-const anyBusy = () => sends('pc') || lin()?.busy;
+const anyBusy = () => sends('pc') || lin()?.busy || pc?.mode?.busy;
 const svcBusy = () => sends('svc') || svc?.groups.some((g) => g.busy || g.backup?.busy);
 const winBusy = () => sends('win') || win?.apps.some((a) => a.busy);
 setInterval(() => {
