@@ -16,7 +16,7 @@ Only the latest version gets fixes.
 - A request that changes something also needs the right `Origin` and an `X-Control` header, so that another website open in your browser cannot use Flick.
 - Values from `config.json` and from the page are given to PowerShell and WSL as data, never as a part of a command. The exceptions are `linux.beforeStop` and every `command` in `services`: these are commands by design and come only from `config.json`.
 - Programs can be added, renamed and removed on the page only when it is open on the PC itself, and only from the list that Windows gives for the Start menu. From other devices the page can choose among programs that are already there.
-- Passwords from `services` → `logins` are read when somebody asks for them. They are never kept, logged or sent with the rest of the page, and Flick shows them only through Tailscale. That stops curious people at the PC, not a program that makes up the login header, see below.
+- Passwords from `services` → `logins` are read when somebody asks for them. They are never kept, logged or sent with the rest of the page, and Flick shows them only through Tailscale. That stops curious people at the PC, not a program that makes up the login header, see below. Logs are shown on the PC as well, so a service that prints its own password into its log shows it there.
 
 Not protected against:
 
