@@ -275,7 +275,7 @@ body.still .blk{animation:none}
   body:not(.arr) .blk:not(.off)~.blk:has(.hd){margin-top:14px}
   /* what is inside a block follows the width of its column */
   .blk{container-type:inline-size}
-  .aps{grid-template-columns:repeat(auto-fill,minmax(102px,1fr))}.hw{grid-template-columns:repeat(auto-fit,minmax(73px,1fr))}
+  .aps{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}.hw{grid-template-columns:repeat(auto-fit,minmax(66px,1fr))}
   @container (min-width:560px){.aps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
   @container (min-width:640px){
     #state{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.hw{align-content:center;border-top:0;border-left:1px solid var(--line)}
@@ -570,7 +570,7 @@ function paint(id) { const c = colorOf(id), s = document.body.style; if (c !== '
 const el = (id) => $(BLOCKS[id][0]), blk = (id) => el(id).parentNode;
 for (const id in BLOCKS) { const e = el(id), w = document.createElement('div'); w.className = 'blk'; w.dataset.b = id; e.replaceWith(w); w.append(e); }
 const PHONE = matchMedia('(max-width:760px)'), COL = [...document.querySelectorAll('.col')];
-const fits = () => (innerWidth < 1080 ? 2 : innerWidth < 1400 ? 3 : 4);
+const fits = () => (innerWidth < 1040 ? 2 : innerWidth < 1400 ? 3 : 4);
 let n = fits(), tabs = PHONE.matches; // how many columns there is room for now; the two of a phone are its tabs
 const fold = (l) => l.reduce((r, c, i) => { r[l.length > n ? Math.floor(i * n / l.length) : i].push(...c); return r; }, Array.from({ length: n }, () => [])); // too narrow for all: neighbours go into one column
 const cols = (phone = tabs) => (phone ? (view.phone.length ? view.phone : ORDER[2]) : view.wide.length ? fold(view.wide) : ORDER[n]);
