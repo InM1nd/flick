@@ -10,7 +10,7 @@ export const DATA = path.join(HOME, 'data');
 export const FILE = path.join(HOME, 'config.json');
 
 export const DEFAULTS = {
-  port: 8450, address: '', allowedLogins: [], language: 'auto', filesDir: '', disks: ['C'], steam: '', apps: [], play: { close: [], linux: false }, work: { open: [], linux: false },
+  port: 8450, address: '', allowedLogins: [], language: 'auto', filesDir: '', disks: ['C'], steam: '', apps: [], modes: [],
   wake: { mac: '', broadcast: '' }, linux: { enabled: 'auto', distro: '', beforeStop: [] }, services: [], dryRun: false,
 };
 
@@ -21,7 +21,7 @@ const VARS = ['LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAM
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const TWICE = 'In JSON every backslash is written twice: "C:\\\\Games\\\\Steam"';
 export const SERVICE_ICONS = ['box', 'server', 'database', 'film', 'tv', 'music', 'globe', 'bot', 'brain', 'case', 'game', 'home', 'cloud', 'download', 'key', 'code'];
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export function check(raw, env = process.env, win = process.platform === 'win32') {
   const errors = [], warnings = [], bad = (at, why) => { errors.push(`${at}: ${why}`); };
@@ -88,10 +88,6 @@ export function check(raw, env = process.env, win = process.platform === 'win32'
     }
     return o;
   });
-  const known = (at) => (x, w) => (ids.has(x) ? x : bad(w, `there is no app with the id ${show(x)} in "apps"`));
-  const play = part('play'), work = part('work');
-  c.play = { close: list(play.close, 'play.close', 40, known()), linux: bool(play.linux, 'play.linux') };
-  c.work = { open: list(work.open, 'work.open', 40, known()), linux: bool(work.linux, 'work.linux') };
   const w = part('wake');
   c.wake = {
     mac: text(w.mac, 'wake.mac', 17, /^$|^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i, 'must look like "00-11-22-33-44-55"')?.toUpperCase().replaceAll('-', ':'),
@@ -137,6 +133,22 @@ export function check(raw, env = process.env, win = process.platform === 'win32'
     o.active = null;
     if (s.active !== undefined && group(s.active, at + '.active', ['command', 'name', 'notify'])) o.active = { command: command(s.active.command, at + '.active.command'), name: s.active.name === undefined ? null : title(s.active.name, at + '.active.name'), notify: s.active.notify === undefined ? false : bool(s.active.notify, at + '.active.notify') };
     o.waiting = s.waiting === undefined ? '' : command(s.waiting, at + '.waiting');
+    return o;
+  });
+  // Named like the switches on the page. Only "play" and "work" may go without a name: the page has a translated one for them.
+  const mids = new Set(), sure = new Set(c.services.filter((s) => s?.restartOnly).map((s) => s.id));
+  c.modes = list(v.modes, 'modes', 4, (m, at) => {
+    if (!group(m, at, ['id', 'name', 'icon', 'on', 'off', 'volume'])) return;
+    const o = { id: once(mids, text(m.id, at + '.id', ...ID), at + '.id') }, seen = new Set();
+    o.name = (m.name ?? '') === '' && ['play', 'work'].includes(o.id) ? '' : text(m.name, at + '.name', 24, /\S/, 'must not be empty');
+    o.icon = m.icon === undefined ? 'box' : SERVICE_ICONS.includes(m.icon) ? m.icon : bad(at + '.icon', `must be one of ${SERVICE_ICONS.join(', ')}`);
+    for (const k of ['on', 'off']) o[k] = list(m[k] ?? [], `${at}.${k}`, 80, (x, w) => {
+      if (seen.has(x)) return bad(w, `${show(x)} is there twice`); seen.add(x);
+      if (typeof x === 'string' && x.startsWith('svc:') && sure.has(x.slice(4))) return bad(w, `${show(x)} can only be restarted`);
+      return x === 'linux' || (typeof x === 'string' && ((x.startsWith('win:') && ids.has(x.slice(4))) || (x.startsWith('svc:') && sids.has(x.slice(4))))) ? x : bad(w, `must be "linux", "win:<id>" from "apps" or "svc:<id>" from "services", got ${show(x)}`);
+    });
+    if (o.off.includes('linux') && o.on.some((x) => x?.startsWith('svc:'))) bad(at, 'turns Linux off and a service in it on');
+    o.volume = m.volume === undefined || m.volume === null ? null : Number.isInteger(m.volume) && m.volume >= 0 && m.volume <= 100 ? m.volume : bad(at + '.volume', 'must be a whole number from 0 to 100');
     return o;
   });
   if (c.services.length && c.linux.enabled === false) warnings.push('services are not shown, because linux.enabled is false.');

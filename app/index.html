@@ -16,27 +16,27 @@ theme(localStorage.theme === 'light' ? 'light' : 'dark');</script>
 @font-face{font-family:Golos;src:url(/fonts/golos-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2122,U+2191,U+2193,U+2212}
 @font-face{font-family:Unbounded;src:url(/fonts/unbounded-cyrillic.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Unbounded;src:url(/fonts/unbounded-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2122,U+2191,U+2193,U+2212}
-/* The mode sets one hue, and every surface is mixed from it: green while working, blue while playing. Registered, so the change is animated. */
+/* The mode sets one hue, and every surface is mixed from it. --k is how much of it there is: 0 is white. Registered, so the change is animated. */
 @property --h{syntax:"<number>";inherits:true;initial-value:158}
+@property --k{syntax:"<number>";inherits:true;initial-value:1}
 :root{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 body{
-  --h:var(--hn,158);transition:--h .9s cubic-bezier(.3,.7,.2,1);
-  --bg:light-dark(oklch(.955 .012 var(--h)),oklch(.165 .014 var(--h)));--card:light-dark(oklch(.995 .002 var(--h)),oklch(.213 .015 var(--h)));--hover:light-dark(oklch(.972 .007 var(--h)),oklch(.245 .016 var(--h)));
-  --fill:light-dark(oklch(.932 .012 var(--h)),oklch(.283 .017 var(--h)));--line:light-dark(oklch(.925 .009 var(--h)),oklch(.278 .014 var(--h)));--edge:light-dark(oklch(.9 .012 var(--h)),oklch(.27 .017 var(--h)));
-  --ink:light-dark(oklch(.22 .02 var(--h)),oklch(.965 .006 var(--h)));--soft:light-dark(oklch(.49 .018 var(--h)),oklch(.735 .016 var(--h)));
-  --acc:oklch(.83 .16 var(--h));--acc-ink:oklch(.2 .045 var(--h));
+  --h:var(--hn,158);--k:var(--kn,1);transition:--h .9s cubic-bezier(.3,.7,.2,1),--k .9s cubic-bezier(.3,.7,.2,1);
+  --bg:light-dark(oklch(.955 calc(.012*var(--k)) var(--h)),oklch(.165 calc(.014*var(--k)) var(--h)));--card:light-dark(oklch(.995 calc(.002*var(--k)) var(--h)),oklch(.213 calc(.015*var(--k)) var(--h)));--hover:light-dark(oklch(.972 calc(.007*var(--k)) var(--h)),oklch(.245 calc(.016*var(--k)) var(--h)));
+  --fill:light-dark(oklch(.932 calc(.012*var(--k)) var(--h)),oklch(.283 calc(.017*var(--k)) var(--h)));--line:light-dark(oklch(.925 calc(.009*var(--k)) var(--h)),oklch(.278 calc(.014*var(--k)) var(--h)));--edge:light-dark(oklch(.9 calc(.012*var(--k)) var(--h)),oklch(.27 calc(.017*var(--k)) var(--h)));
+  --ink:light-dark(oklch(.22 calc(.02*var(--k)) var(--h)),oklch(.965 calc(.006*var(--k)) var(--h)));--soft:light-dark(oklch(.49 calc(.018*var(--k)) var(--h)),oklch(.735 calc(.016*var(--k)) var(--h)));
+  --acc:oklch(calc(.97 - .14*var(--k)) calc(.16*var(--k)) var(--h));--lit:light-dark(oklch(calc(.5 + .33*var(--k)) calc(.16*var(--k)) var(--h)),var(--acc));--acc-ink:oklch(.2 calc(.045*var(--k)) var(--h));
   --on:light-dark(#1f9a55,#2fb368);--off:light-dark(#cbd3ce,#414a45);
   --good:light-dark(#18793f,#5fce8c);--warn:light-dark(#8f5600,#efb457);--bad:light-dark(#bd2f1c,#ff8f7c);
   --m1:light-dark(#e2703a,#ee8450);--m2:light-dark(#3a7bd5,#5a97ea);--m3:light-dark(#9aa3af,#707985);--m4:light-dark(#8a63c9,#a583e0);
   --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;--big:Unbounded,Golos,system-ui,sans-serif;
 }
-body[data-mode=play]{--h:var(--hp,250)}
 *{box-sizing:border-box;min-width:0}
 [hidden],.off{display:none!important}
 html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
 html:has(dialog[open]){overflow:hidden}
 body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:400 15px/1.4 Golos,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
-body::before{content:"";position:absolute;inset:0 0 auto;height:460px;pointer-events:none;background:radial-gradient(70% 100% at 50% 0,oklch(.72 .15 var(--h)/.26),transparent)}
+body::before{content:"";position:absolute;inset:0 0 auto;height:460px;pointer-events:none;background:radial-gradient(70% 100% at 50% 0,oklch(calc(1 - .28*var(--k)) calc(.15*var(--k)) var(--h)/calc(.13 + .13*var(--k))),transparent)}
 button,a{font:inherit;color:inherit;touch-action:manipulation}
 button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
 a{text-decoration:none}
@@ -67,20 +67,21 @@ h2{font:500 14px/1.3 var(--big)}
 .hd span,.note{color:var(--soft);font-size:13px}
 .note{padding:10px 6px 0}
 
-/* the big switch */
-.rocker{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:6px;border-radius:30px;background:light-dark(oklch(.905 .016 var(--h)),oklch(.128 .013 var(--h)));box-shadow:inset 0 2px 6px light-dark(oklch(.6 .05 var(--h)/.22),#0009),inset 0 0 0 1px var(--edge)}
-.rocker i{position:absolute;inset:6px auto 6px 6px;width:calc(50% - 6px);border-radius:24px;background:linear-gradient(oklch(.88 .14 var(--h)),var(--acc));box-shadow:0 6px 22px oklch(.7 .16 var(--h)/.32),inset 0 1px 0 #fff8;transition:translate .5s cubic-bezier(.3,1.35,.45,1),opacity .3s}
-.rocker[data-at=work] i{translate:100%}.rocker[data-at=none] i{opacity:0}
+/* the big switch: --n modes, the thumb stands at --i */
+.rocker{position:relative;container-type:inline-size;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:6px;border-radius:30px;background:light-dark(oklch(.905 calc(.016*var(--k)) var(--h)),oklch(.128 calc(.013*var(--k)) var(--h)));box-shadow:inset 0 2px 6px light-dark(oklch(.6 calc(.05*var(--k)) var(--h)/.22),#0009),inset 0 0 0 1px var(--edge)}
+.rocker i{position:absolute;inset:6px auto 6px 6px;width:calc((100% - 12px)/var(--n));translate:calc(var(--i)*100%);border-radius:24px;background:linear-gradient(oklch(calc(1 - .12*var(--k)) calc(.14*var(--k)) var(--h)),var(--acc));box-shadow:0 6px 22px oklch(.7 calc(.16*var(--k)) var(--h)/.32),inset 0 1px 0 #fff8;transition:translate .5s cubic-bezier(.3,1.35,.45,1),opacity .3s}
+.rocker[data-at=none] i{opacity:0}
 .rocker[data-busy=true] i{animation:breathe 1.2s ease-in-out infinite alternate}
 @keyframes breathe{to{filter:brightness(.82)}}
-.rocker button{position:relative;display:grid;gap:18px;align-content:space-between;min-height:132px;padding:16px;border-radius:24px;transition:color .3s}
-.rocker svg{width:28px;height:28px}
-.rocker b{display:block;font:600 17px/1.2 var(--big);letter-spacing:-.02em}
-.rocker span span{display:block;min-height:2.6em;margin-top:5px;font-size:13px;line-height:1.3;color:var(--soft);transition:color .3s}
-.rocker[data-at=play] #m-play,.rocker[data-at=work] #m-work{color:var(--acc-ink)}.rocker[data-at=play] #m-play span span,.rocker[data-at=work] #m-work span span{color:inherit;opacity:.78}
-.rocker button:active:not(:disabled) svg{transform:scale(.92)}.rocker button:disabled{cursor:default}
+.rocker button{position:relative;display:grid;justify-items:center;align-content:center;gap:9px;min-height:94px;padding:12px 3px;border-radius:24px;transition:color .3s}
+.rocker svg{width:26px;height:26px;transition:color .3s,transform .15s}
+.rocker b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 clamp(10.5px,calc(100cqi/var(--n)/7.8),17px)/1.3 var(--big);letter-spacing:-.02em}
+.rocker button[aria-pressed=true],.rocker button[aria-pressed=true] svg{color:var(--acc-ink)}
+.rocker button:active:not(:disabled) svg{transform:scale(.9)}.rocker button:disabled{cursor:default}
+/* a colour of its own, for a mode that is not on: --c is the hue, --ck is 0 for white */
+.tint{color:light-dark(oklch(calc(.35 + .2*var(--ck)) calc(.14*var(--ck)) var(--c)),oklch(calc(.95 - .15*var(--ck)) calc(.13*var(--ck)) var(--c)))}
 
-.pw{display:grid;grid-template-columns:repeat(3,1fr);padding:6px 0 2px}
+.pw{display:grid;grid-template-columns:repeat(3,minmax(min-content,1fr));padding:6px 0 2px}
 .pw button{display:grid;justify-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--soft)}
 .pw span{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s,scale .15s}
 .pw svg{width:22px;height:22px}
@@ -95,7 +96,7 @@ h2{font:500 14px/1.3 var(--big)}
 .play{display:flex;align-items:center;gap:4px;padding:14px 12px 2px 18px}.play .txt{flex:1}
 .play .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eq{display:flex;align-items:flex-end;gap:2.5px;height:18px;margin-right:10px}.eq i{width:3px;height:100%;border-radius:2px;background:var(--acc);transform-origin:bottom;transform:scaleY(.25)}
-[data-theme=light] .eq i{background:oklch(.62 .15 var(--h))}
+[data-theme=light] .eq i{background:oklch(.62 calc(.15*var(--k)) var(--h))}
 .eq.go i{animation:eq .9s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.5s!important}.eq i:nth-child(3){animation-delay:-.25s!important}
 @keyframes eq{to{transform:scaleY(1)}}
 #md-toggle{width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--card)}#md-toggle svg{fill:currentColor}
@@ -131,7 +132,7 @@ h2{font:500 14px/1.3 var(--big)}
 .pw+.count{margin-top:12px}
 #share{margin-bottom:20px}#share .sh{position:static;background:none;padding:14px 8px 0 18px}#share .sh h2{font-size:16px}
 #share blockquote{margin:0;padding:4px 18px 0;color:var(--soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-#share .acts{padding:14px}#share .acts .btn:first-child{background:var(--acc);color:var(--acc-ink)}
+#share .acts{padding:14px}#share .acts .btn:first-child,#wake .btn{background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 0 0 1px var(--edge)}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 20px}.three .btn{padding:0 6px}
 .time{flex:none;height:44px;padding:0 10px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;font-weight:500}
 #linkF{display:flex;align-items:flex-end;gap:8px;padding:10px}
@@ -161,7 +162,7 @@ img.ic{background:none;border-radius:0;width:30px;height:30px;margin:0 4px;objec
 /* programs: a lit tile is open, a dim one is closed */
 .aps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ap{position:relative;display:grid;grid-template-columns:30px 1fr;align-content:space-between;gap:8px;min-height:94px;padding:12px;border-radius:20px;box-shadow:inset 0 0 0 1px var(--edge);transition:background .3s,box-shadow .3s,scale .15s}
-.ap[aria-checked=true]{background:color-mix(in oklab,var(--acc) 15%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc) 38%,var(--edge))}
+.ap[aria-checked=true]{background:color-mix(in oklab,var(--lit) 15%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--lit) 38%,var(--edge))}
 .ap img{display:block;object-fit:contain;transition:filter .3s,opacity .3s}.ap[aria-checked=false] img{filter:grayscale(1);opacity:.5}
 .ap .mb{font-size:12px;text-align:right}
 .ap .nm{grid-column:1/-1;font-size:13px;line-height:1.2}.ap[aria-checked=false] .nm{color:var(--soft)}
@@ -204,8 +205,8 @@ img.ic{background:none;border-radius:0;width:30px;height:30px;margin:0 4px;objec
 .wide{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:50px;font-weight:500;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
 @media (hover:hover){.wide:hover{color:var(--ink);background:var(--hover)}}
 
-#wake{padding:24px 22px;margin-bottom:20px}#wake h2{font-size:20px;letter-spacing:-.02em;margin-bottom:10px}#wake p{color:var(--soft)}#wake .btn{margin-top:20px;width:100%;min-height:56px;background:var(--acc);color:var(--acc-ink)}
-body.dead #left>:not(#extra),body.dead #programs>:not(#extra),body.dead nav{display:none!important}body.dead .grid>section{display:block!important}
+#wake{padding:24px 22px;margin-bottom:20px}#wake h2{font-size:20px;letter-spacing:-.02em;margin-bottom:10px}#wake p{color:var(--soft)}#wake .btn{margin-top:20px;width:100%;min-height:56px}
+body.dead .blk:not([data-b=extra]),body.dead nav{display:none!important}body.dead .grid>section{display:block!important}
 
 dialog{border:0;background:var(--card);color:var(--ink);padding:0}
 dialog::backdrop{background:#0008;transition:opacity .22s}
@@ -242,15 +243,31 @@ dialog::backdrop{background:#0008;transition:opacity .22s}
 nav{display:none}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:6px 20px 0;padding:4px;border-radius:16px;background:var(--bg)}
 .seg button{min-height:44px;border-radius:12px;text-align:center;font-weight:500;font-size:14px;color:var(--soft)}.seg button[aria-checked=true]{background:var(--fill);color:var(--ink)}
-.hues{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:4px 16px 0}
-.hues button{display:grid;place-items:center;height:44px}.hues i{width:28px;height:28px;border-radius:50%;background:oklch(.76 .16 var(--c));box-shadow:0 0 0 2px var(--card),0 0 0 4px transparent;transition:box-shadow .15s}.hues button[aria-checked=true] i{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
-.blk{display:flex;align-items:center;min-height:56px;padding-right:8px;border-radius:14px}.blk .nm{flex:1;font-size:15px}.blk.gone .nm{color:var(--soft)}.blk.drag{background:var(--fill)}
-.blk .grip{flex:none;display:grid;place-items:center;width:44px;height:52px;color:var(--soft);cursor:grab;touch-action:none}.blk .ib{width:40px}.blk .ib:disabled{opacity:.25;cursor:default}
+.hue{padding:14px 20px 0}.hue+.hue{margin-top:14px;border-top:1px solid var(--line)}.hue p{display:flex;align-items:center;gap:10px;font-weight:500;font-size:16px}.hue .mb{margin-left:auto;font-weight:400}
+.hues{display:grid;grid-template-columns:repeat(9,1fr);margin:4px -6px 0}
+.hues button{display:grid;place-items:center;height:46px;border-radius:12px}.hues i{width:27px;height:27px;border-radius:50%;background:oklch(calc(.99 - .23*var(--ck)) calc(.16*var(--ck)) var(--c));box-shadow:inset 0 0 0 1px var(--edge),0 0 0 2px var(--card),0 0 0 4px transparent;transition:box-shadow .15s}.hues button[aria-checked=true] i{box-shadow:inset 0 0 0 1px var(--edge),0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.icons{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:4px 16px 0}.icons button{display:grid;place-items:center;height:44px;border-radius:12px;color:var(--soft)}.icons button[aria-checked=true]{background:var(--fill);color:var(--ink)}
+@media (hover:hover){.icons button:hover{color:var(--ink)}}
+/* leave alone, on, off */
+.tri{flex:none;display:grid;grid-template-columns:36px 54px 54px;gap:2px;margin-right:8px;padding:3px;border-radius:14px;background:var(--bg)}
+.tri button{height:40px;border-radius:11px;text-align:center;font-size:13px;font-weight:500;color:var(--soft)}.tri button[aria-checked=true]{background:var(--fill);color:var(--ink)}.tri [data-tri=on][aria-checked=true]{background:var(--on);color:#fff}.tri [data-tri=off][aria-checked=true]{background:var(--ink);color:var(--card)}
+.pick{flex:none;height:44px;max-width:50%;padding:0 10px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;font-weight:500}
+/* arranging the page: every block gets a bar to hold it by, and what is inside does not react */
+.arr{user-select:none;-webkit-user-select:none}.arr .wrap{padding-bottom:140px}
+.arr .stack,.arr #programs{gap:10px;align-content:start;min-height:160px;padding:10px;border-radius:30px;box-shadow:inset 0 0 0 1.5px var(--edge)}
+.arr .stack::before,.arr #programs::before{content:attr(data-col);padding:4px 8px 0;color:var(--soft);font-size:13px;font-weight:500}
+.arr .blk{display:grid;gap:4px;padding:4px 8px 8px;border-radius:22px;background:color-mix(in oklab,var(--card) 60%,var(--bg));box-shadow:inset 0 0 0 1px var(--edge)}
+.arr .blk>:first-child{order:1;max-height:92px;overflow:hidden;opacity:.6;border-radius:16px;transition:opacity .2s}.arr .gone>:first-child{opacity:.14}.gone .grip{color:var(--soft)}
+.arr .hd{display:none}.tools{display:flex;align-items:center}.grip{flex:1;display:flex;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:14px;font-weight:500;font-size:15px;cursor:grab;touch-action:none}.grip svg{color:var(--soft)}
+@media (hover:hover){.arr .blk:hover{background:var(--hover);cursor:grab}}
+.blk.held{z-index:4;cursor:grabbing;background:var(--hover);box-shadow:0 18px 50px #0007,inset 0 0 0 1.5px var(--soft)}.arr:has(.held) *{cursor:grabbing}
+#bar{position:fixed;z-index:6;inset:auto 0 calc(16px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);margin:0 auto;padding:8px 8px 8px 20px;border-radius:28px;background:var(--card);box-shadow:0 10px 34px light-dark(#0b1f1533,#000a),inset 0 0 0 1px var(--edge)}
+#bar p{color:var(--soft);font-size:14px;margin-right:8px}#bar .btn{flex:none}
 #sheet .field{display:flex;gap:8px;padding:8px 20px 0}#sheet .field input{flex:1;min-width:0;min-height:50px;padding:0 14px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
-body.still .stack>*,body.still #programs>div{animation:none}
+body.still .blk{animation:none}
 
 @keyframes rise{from{opacity:0;translate:0 14px}}
-.stack>*,#programs>div{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
+.blk{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
 .stack>:nth-child(2){animation-delay:.05s}.stack>:nth-child(3){animation-delay:.1s}.stack>:nth-child(4){animation-delay:.15s}.stack>:nth-child(n+5){animation-delay:.2s}
 
 @media (min-width:761px){@starting-style{#sheet[open]{transform:translateX(100%)}}}
@@ -261,10 +278,11 @@ body.still .stack>*,body.still #programs>div{animation:none}
   .grid section,.grid #programs{display:none}
   body[data-tab=pc] #pc{display:block}body:is([data-tab=programs],[data-tab=services]) .grid #programs{display:grid}
   /* services get a tab of their own, unless they were moved to the first one */
-  body[data-tab=programs] #programs>:is(#servicesW,#loginsW),body[data-tab=services] #programs>:not(#servicesW,#loginsW){display:none}
+  body[data-tab=programs]:not(.arr) #programs>:is([data-b=services],[data-b=logins]),body[data-tab=services]:not(.arr) #programs>:not([data-b=services],[data-b=logins]){display:none}
+  body.arr #pc{display:block;margin-bottom:12px}body.arr .grid #programs{display:grid}#bar{flex-wrap:wrap;padding:12px}#bar p{flex:1 0 100%;margin:0 4px 4px;text-align:center;font-size:13px}#bar .btn{flex:1}
   .games{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:104px;gap:10px;margin:0 -16px;padding:0 16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:16px;scrollbar-width:none}
   .game{scroll-snap-align:start}.game .nm{font-size:13px;margin-top:7px;display:block;white-space:nowrap;text-overflow:ellipsis}.game .sub:not(.wait){display:none}
-  body.stock #gamesW{order:-1}#games{background:none;box-shadow:none;overflow:visible;border-radius:0}#programs{gap:24px}
+  body.stock:not(.arr) [data-b=games]{order:-1}#games{background:none;box-shadow:none;overflow:visible;border-radius:0}#programs{gap:24px}
   nav{position:fixed;z-index:5;inset:auto 0 calc(12px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(calc(var(--n,2)*135px),calc(100% - 32px));margin:0 auto;padding:5px;border-radius:30px;background:color-mix(in oklab,var(--card) 82%,transparent);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 34px light-dark(#0b1f1526,#0009),inset 0 0 0 1px var(--edge)}
   nav a{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;height:54px;border-radius:25px;font-size:12px;font-weight:500;color:var(--soft);transition:color .2s}
   nav a[aria-current]{color:var(--ink);background:var(--fill)}
@@ -298,8 +316,9 @@ body.still .stack>*,body.still #programs>div{animation:none}
       <div id="loginsW" hidden><div class="hd"><h2 data-t>Logins</h2></div><div class="card" id="logins"></div></div>
     </section>
   </main>
-  <p class="note" id="none" style="text-align:center" data-t hidden>Everything is hidden. Tap the sliders at the top to bring blocks back.</p>
+  <p class="note" id="none" style="text-align:center" data-t hidden>Everything is hidden. Tap the sliders at the top, then “Arrange the page”.</p>
 </div>
+<div id="bar" role="toolbar" hidden><p data-t>Drag the blocks where you like. The eye hides a block.</p><button class="btn" id="barR" data-t>Reset</button><button class="btn dark" id="barD" data-t>Done</button></div>
 <nav data-aria="Sections" hidden><a href="#pc"></a><a href="#services"></a><a href="#programs"></a></nav>
 <dialog id="sheet" aria-labelledby="shT"></dialog>
 <dialog id="log" aria-labelledby="logT"><div class="sh"><h2 id="logT"></h2><button class="ib" id="logR" data-aria="Refresh"></button><button class="ib" id="logC" data-aria="Close"></button></div><pre id="logB" tabindex="0"></pre></dialog>
@@ -339,6 +358,10 @@ const I = Object.fromEntries(Object.entries({
   case: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
   linux: '<path d="m4 17 6-6-6-6M12 19h8"/>',
   look: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>', up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 18-6-6 6-6"/>', plus: '<path d="M5 12h14M12 5v14"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  noeye: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  move: '<path d="M12 2v20M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3"/>',
+  paint: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
   grip: '<path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/>',
   check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', out: '<path d="M7 7h10v10M7 17 17 7"/>', right: '<path d="m9 18 6-6-6-6"/>',
   // pictures of the services, the names are SERVICE_ICONS in config.mjs; "case" is above, "game" is pad
@@ -392,7 +415,7 @@ function linuxRow() {
 // ---------- services: only with a "services" list in config.json ----------
 let svc = null, copied = null, logFor = null; const creds = new Map();
 const TINT = { box: '#7d8791', server: '#5b7cfa', database: '#3ea37a', film: '#e0556b', tv: '#2f9cc4', music: '#c25bd6', globe: '#4a90d9', bot: '#8a6cf0', brain: '#d66ba0', case: '#c98a2b', game: '#4cae5e', home: '#d98e4a', cloud: '#5aa9e6', download: '#4c9f9f', key: '#b59a3a', code: '#6f7fd6' };
-const tile = (i) => `<span class="ic" style="--t:${TINT[i] ?? '#7d8791'}">${I[i === 'game' ? 'pad' : i]()}</span>`;
+const pic = (i) => I[i === 'game' ? 'pad' : i](), tile = (i) => `<span class="ic" style="--t:${TINT[i] ?? '#7d8791'}">${pic(i)}</span>`;
 const WORD = { on: t('Running'), off: t('Off'), wait: t('Starting'), partial: t('Only partly on'), bad: t('Broken') };
 const key = (g, more = '') => `svc:${g.id}${more}`, svcOf = (id) => svc?.groups.find((g) => key(g) === id);
 const failedJobs = (g) => g.parts.filter((p) => p.failed && p.state !== 'off');
@@ -478,46 +501,90 @@ function details(m) {
 }
 
 // ---------- the look: kept on this device, so a phone and a computer can differ ----------
-const BLOCKS = { modes: ['modes', t`Play and Work`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
-const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['services', 'apps', 'games', 'logins'], hide: [], dull: [], hue: 158, play: 250 };
-const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`]];
+const BLOCKS = { modes: ['modes', t`Modes`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
+const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['services', 'apps', 'games', 'logins'], hide: [], dull: [], colors: {} };
+const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`], ['white', t`White`]];
 const view = (() => { // a newer Flick may know more blocks than the saved look
   let v; try { v = JSON.parse(localStorage.look); } catch { /* never changed */ }
-  v = { ...structuredClone(STOCK), ...v }; const known = (l) => (Array.isArray(l) ? l.filter((x, i) => BLOCKS[x] && l.indexOf(x) === i) : []);
+  v = { ...structuredClone(STOCK), ...(v?.hue && { colors: { '': v.hue, work: v.hue, play: v.play } }), ...v }; delete v.hue; delete v.play; /* the first version had two colours */
+  const known = (l) => (Array.isArray(l) ? l.filter((x, i) => BLOCKS[x] && l.indexOf(x) === i) : []);
   v.left = known(v.left); v.right = known(v.right).filter((x) => !v.left.includes(x)); for (const k of ['left', 'right']) v[k].push(...STOCK[k].filter((x) => !v.left.includes(x) && !v.right.includes(x)));
-  for (const k of ['hide', 'dull']) if (!Array.isArray(v[k])) v[k] = []; for (const k of ['hue', 'play']) if (!HUES.some(([h]) => h === v[k])) v[k] = STOCK[k];
+  for (const k of ['hide', 'dull']) if (!Array.isArray(v[k])) v[k] = [];
   return v;
 })();
 const keep = () => { try { localStorage.look = JSON.stringify(view); } catch { /* private window */ } };
-const el = (id) => $(BLOCKS[id][0]);
+// One colour for every mode, and '' for the time when none is on.
+const colorOf = (id) => (HUES.some(([h]) => h === view.colors?.[id]) ? view.colors[id] : { '': 158, play: 250, work: 158 }[id] ?? [295, 55, 345, 195][(pc?.modes ?? []).findIndex((m) => m.id === id)] ?? 295);
+const dye = (c) => `--c:${c === 'white' ? 0 : c};--ck:${c === 'white' ? 0 : 1}`;
+function paint(id) { const c = colorOf(id), s = document.body.style; if (c !== 'white') s.setProperty('--hn', c); s.setProperty('--kn', c === 'white' ? 0 : 1); }
+const el = (id) => $(BLOCKS[id][0]), blk = (id) => el(id).parentNode;
+for (const id in BLOCKS) { const e = el(id), w = document.createElement('div'); w.className = 'blk'; w.dataset.b = id; e.replaceWith(w); w.append(e); }
 function place() { // the real elements move, so the Tab key follows the eye
-  for (const [box, ids] of [[$('left'), view.left], [$('programs'), view.right]]) ids.forEach((id, i) => { if (box.children[i] !== el(id)) box.insertBefore(el(id), box.children[i] ?? null); });
+  for (const [box, ids] of [[$('left'), view.left], [$('programs'), view.right]]) ids.forEach((id, i) => { if (box.children[i] !== blk(id)) box.insertBefore(blk(id), box.children[i] ?? null); });
   document.body.classList.toggle('stock', STOCK.left.join() === view.left.join() && STOCK.right.join() === view.right.join());
-  document.body.style.setProperty('--hn', view.hue); document.body.style.setProperty('--hp', view.play);
 }
-const seen = (id) => !el(id).hidden && !el(id).classList.contains('off');
+let arr = false; // the page is being arranged
+const seen = (id) => !blk(id).classList.contains('off');
 function columns() {
-  for (const id of Object.keys(BLOCKS)) el(id).classList.toggle('off', view.hide.includes(id) && !(id === 'power' && pc?.plan)); // a countdown can always be cancelled
+  for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan))); // a countdown can always be cancelled
   const l = view.left.some(seen), own = (id) => id === 'services' || id === 'logins', has = { pc: l, services: view.right.some((id) => own(id) && seen(id)), programs: view.right.some((id) => !own(id) && seen(id)) }, open = Object.keys(has).filter((k) => has[k]), r = has.services || has.programs, nav = document.querySelector('nav');
-  $('pc').hidden = !l; $('programs').hidden = !r; $('none').hidden = l || r; $('grid').classList.toggle('one', !l || !r);
-  nav.hidden = open.length < 2; nav.style.setProperty('--n', open.length); for (const a of nav.children) a.hidden = !has[a.hash.slice(1)];
+  $('pc').hidden = !l && !arr; $('programs').hidden = !r && !arr; $('none').hidden = l || r; $('grid').classList.toggle('one', !arr && (!l || !r));
+  nav.hidden = arr || open.length < 2; nav.style.setProperty('--n', open.length); for (const a of nav.children) a.hidden = !has[a.hash.slice(1)];
   const want = has[location.hash.slice(1)] ? location.hash.slice(1) : open[0]; if (want && want !== document.body.dataset.tab) tab(want);
 }
-const rows = () => [...view.left.filter((id) => !el(id).hidden), '|', ...view.right.filter((id) => !el(id).hidden)]; // what this PC does not have is not in the list
-function reorder(list) {
-  const cut = list.indexOf('|'), away = (l) => l.filter((id) => el(id).hidden); if (cut < 0) return;
-  [view.left, view.right] = [[...list.slice(0, cut), ...away(view.left)], [...list.slice(cut + 1), ...away(view.right)]];
-  keep(); place(); render();
+// Arranging: the real blocks are dragged on the real page. With a mouse by any part of them, with a finger by the bar on top, so that the page can still be scrolled.
+function arrange(on) {
+  arr = on; if (!on) drop(); document.body.classList.toggle('arr', on); $('bar').hidden = !on;
+  $('left').dataset.col = PHONE.matches ? t`“PC” tab` : t`Left`; $('programs').dataset.col = !PHONE.matches ? t`Right` : pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`;
+  render(); if (on) { scrollTo(0, 0); $('barD').focus({ preventScroll: true }); }
 }
-function move(id, to) { const l = rows(), i = l.indexOf(id); if (i < 0 || to < 0 || to >= l.length || to === i) return; l.splice(i, 1); l.splice(to, 0, id); reorder(l); }
-let dragId = null;
-document.addEventListener('pointerdown', (e) => { const g = e.target.closest?.('[data-grip]'); if (g && !e.button) { e.preventDefault(); dragId = g.dataset.grip; render(); } });
-document.addEventListener('pointermove', (e) => {
-  if (!dragId) return;
-  const at = [...document.querySelectorAll('#sheet .blk')].findIndex((b) => { const q = b.getBoundingClientRect(); return e.clientY < q.bottom; });
-  move(dragId, at < 0 ? rows().length - 1 : at);
+function tools() {
+  for (const id in BLOCKS) {
+    const w = blk(id), gone = view.hide.includes(id), name = BLOCKS[id][1]; el(id).inert = arr; w.classList.toggle('gone', arr && gone);
+    if (!arr) { w.children[1]?.remove(); continue; }
+    if (!w.children[1]) w.append(Object.assign(document.createElement('div'), { className: 'tools' }));
+    put(w.children[1], `<button class="grip" id="gr-${id}" aria-label="${t`${name}: drag it or use the arrow keys`}">${I.grip()}<span>${name}</span></button><button class="ib" id="ey-${id}" role="switch" data-show="${id}" aria-checked="${!gone}" aria-label="${t`${name}: show`}">${I[gone ? 'noeye' : 'eye']()}</button>`);
+  }
+}
+let held = null; // { id, w: the block, x, y: the pointer, dx, dy: where it was taken }
+const CALM = matchMedia('(prefers-reduced-motion:reduce)');
+document.addEventListener('pointerdown', (e) => {
+  const w = arr && !held && !e.button && e.target.closest?.('.blk'); if (!w || e.target.closest('[data-show]') || (e.pointerType !== 'mouse' && !e.target.closest('.grip'))) return;
+  const r = w.getBoundingClientRect(); held = { id: w.dataset.b, w, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, p: e.pointerId };
+  $('grid').setPointerCapture(e.pointerId); w.classList.add('held'); requestAnimationFrame(follow); // the grid stays in place, while the block itself moves in the document
 });
-for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { if (dragId) { dragId = null; render(); } });
+document.addEventListener('pointermove', (e) => { if (held?.p === e.pointerId) { held.x = e.clientX; held.y = e.clientY; } });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (held?.p === e.pointerId) drop(); });
+function follow() {
+  if (!held) return;
+  const { w, x, y } = held, [L, R] = [$('left'), $('programs')], edge = y < 70 ? -12 : y > innerHeight - 110 ? 12 : 0; if (edge) scrollBy(0, edge);
+  const box = PHONE.matches ? (y > R.getBoundingClientRect().top ? R : L) : x > R.getBoundingClientRect().left - 12 ? R : L, top = box.getBoundingClientRect().top - box.offsetTop;
+  const others = [...box.children].filter((k) => k !== w && !k.classList.contains('off')), next = others.find((k) => y < top + k.offsetTop + k.offsetHeight / 2) ?? null; // offsetTop knows nothing of the running animations, so nothing flickers
+  let after = w.nextElementSibling; while (after?.classList.contains('off')) after = after.nextElementSibling;
+  if (w.parentNode !== box || after !== next) {
+    const all = [...document.querySelectorAll('.blk:not(.off,.held)')], was = all.map((k) => k.getBoundingClientRect());
+    box.insertBefore(w, next);
+    if (!CALM.matches) all.forEach((k, i) => { for (const a of k.getAnimations()) a.cancel(); const n = k.getBoundingClientRect(), dx = was[i].left - n.left, dy = was[i].top - n.top; if (dx || dy) k.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  }
+  w.style.translate = ''; const r = w.getBoundingClientRect(); w.style.translate = `${x - held.dx - r.left}px ${y - held.dy - r.top}px`;
+  requestAnimationFrame(follow);
+}
+function drop() {
+  if (!held) return; const { w } = held; held = null;
+  const from = w.style.translate; w.style.translate = ''; w.classList.remove('held'); if (from && !CALM.matches) w.animate([{ translate: from }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  view.left = [...$('left').children].map((k) => k.dataset.b); view.right = [...$('programs').children].map((k) => k.dataset.b); keep(); place(); render();
+}
+document.addEventListener('keydown', (e) => {
+  if (!arr || $('sheet').open) return;
+  if (e.key === 'Escape') return arrange(false);
+  const w = e.target.closest?.('.grip')?.closest('.blk'), [L, R] = [$('left'), $('programs')]; if (!w || held || !e.key.startsWith('Arrow')) return; e.preventDefault();
+  const all = [...document.querySelectorAll('.blk:not(.off)')], i = all.indexOf(w), o = all[i + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (e.key === 'ArrowLeft') L.append(w); else if (e.key === 'ArrowRight') R.prepend(w);
+  else if (o && o.parentNode === w.parentNode) e.key === 'ArrowUp' ? o.before(w) : o.after(w); else if (e.key === 'ArrowUp' && w.parentNode === R) L.append(w); else if (e.key === 'ArrowDown' && w.parentNode === L) R.prepend(w);
+  held = { w }; drop(); e.target.focus(); w.scrollIntoView({ block: 'nearest' });
+});
+$('barD').onclick = () => arrange(false);
+$('barR').onclick = () => { for (const k of ['left', 'right', 'hide']) view[k] = [...STOCK[k]]; keep(); place(); render(); };
 place();
 
 // ---------- the PC tab ----------
@@ -527,21 +594,31 @@ const VERB = { sleep: t('Sleep'), off: t('Turn off'), restart: t('Restart') };
 const loose = () => { const p = pc?.plan; return !!p && (p.stage === 'timer' || (p.stage === 'wait' && p.when === 'idle')); }; // only waiting: nothing is blocked yet
 const openNow = () => [...(pc?.game ? [t`game ${win?.games?.find((g) => g.id === pc.game)?.name ?? 'Steam'}`] : []), ...(svc?.live ? svc.active.map(tr) : [])];
 const ring = (part, text, color = '--ink', px = 60) => `<span class="ring" style="--s:${px}px;--c:var(${color})"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5"/><circle cx="20" cy="20" r="17.5" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(1, part)) * 100} 100"${part > 0.01 ? '' : ' stroke="none"'}/></svg>${text}</span>`;
-// Where the big switch stands. While Linux is on its way the thumb already shows the target.
-function mode() {
-  if (!win || !pc?.modes) return ['none', false];
-  const on = (id) => win.apps.find((a) => a.id === id)?.on, { play, work } = pc.modes, l = lin(), s = sent.get('mode')?.action, b = l?.busy;
-  if (s || b) return [s ?? (b.action === 'on' ? 'work' : 'play'), true];
-  return [!(l?.play && l.on) && !play.some(on) ? 'play' : !(l?.work && !l.on) && work.every(on) ? 'work' : 'none', false];
+// ---------- modes: each turns some things on and others off, see "modes" in config.json ----------
+const inLinux = (id) => id === 'linux' || id.startsWith('svc:');
+const able = (id) => !inLinux(id) || !!lin(); // without WSL there is nothing to switch
+const allModes = () => (pc?.modes ?? []).map((m) => ({ ...m, title: m.name || { play: t('Play'), work: t('Work') }[m.id] }));
+const modeList = () => allModes().map((m) => ({ ...m, on: m.on.filter(able), off: m.off.filter(able) })).filter((m) => m.on.length + m.off.length || m.volume !== null);
+const nameOf = (id) => (id === 'linux' ? 'Linux' : (id.startsWith('win:') ? win?.apps.find((a) => 'win:' + a.id === id) : svcOf(id))?.name ?? id.slice(4));
+const linuxIn = (m) => (m.off.includes('linux') ? 'off' : m.on.some(inLinux) ? 'on' : null);
+function stands(id) { // [is it on, is it switching]. What is on its way counts as there already, so the thumb shows the target
+  const x = id === 'linux' ? lin() : id.startsWith('win:') ? win?.apps.find((a) => 'win:' + a.id === id) : svcOf(id), b = x && busyOf(id, x.busy);
+  return [b ? b.action !== 'off' : !!(id.startsWith('svc:') ? x && x.state !== 'off' : x?.on), !!b];
+}
+function mode() { // [the id of the mode that is on or '', switching]
+  const l = modeList(), last = l.find((m) => m.id === pc.mode), s = sent.get('mode')?.action, to = lin()?.busy?.action;
+  if (s) return [s, true]; if (!win) return ['', false];
+  if (to && last && linuxIn(last) === to) return [last.id, true]; // its services come after Linux
+  const fits = (m) => m.on.every((id) => stands(id)[0]) && m.off.every((id) => !stands(id)[0] || (pc.game && win.apps.some((a) => 'win:' + a.id === id && a.keep)));
+  const m = last && fits(last) ? last : l.find((x) => x.on.length + x.off.length && fits(x));
+  return [m?.id ?? '', !!to || !!m && [...m.on, ...m.off].some((id) => stands(id)[1])];
 }
 function modes() {
-  if (!pc?.modes) return '';
-  const [at, b] = mode(), off = offline || !win || b || (pc.plan && !loose()) ? ' disabled' : '';
-  const names = (ids, k) => [...(lin()?.[k] ? ['Linux'] : []), ...ids.map((id) => win?.apps.find((a) => a.id === id)?.name ?? id)].join(', ');
-  const m = (id, icon, name, sub) => `<button id="m-${id}" data-mode="${id}" aria-pressed="${at === id}"${off}>${I[icon]()}<span><b>${name}</b><span>${sub}</span></span></button>`;
-  if (win) document.body.dataset.mode = at;
-  return `<div class="rocker" role="group" aria-label="${t`PC mode`}" data-at="${at}" data-busy="${b}"><i></i>${m('play', 'pad', t`Play`, t`Closes: ${esc(names(pc.modes.play, 'play'))}`)}${m('work', 'case', t`Work`, t`Opens: ${esc(names(pc.modes.work, 'work'))}`)}</div>${alert(fail.get('mode'), 'padding:10px 6px 0')}`;
+  const l = modeList(), [at, b] = mode(), off = offline || !win || b || (pc.plan && !loose()) ? ' disabled' : '';
+  if (win) paint(peek ?? at);
+  return l.length ? `<div class="rocker" role="group" aria-label="${t`PC mode`}" style="--n:${l.length};--i:${Math.max(0, l.findIndex((m) => m.id === at))}" data-at="${at || 'none'}" data-busy="${b}"><i></i>${l.map((m) => `<button id="m-${m.id}" data-mode="${m.id}" aria-pressed="${at === m.id}" style="${dye(colorOf(m.id))}"${off}><span class="tint">${pic(m.icon)}</span><b>${esc(m.title)}</b></button>`).join('')}</div>${alert(fail.get('mode'), 'padding:10px 6px 0')}` : '';
 }
+let peek = null; // the colour that is being chosen is shown at once, even if its mode is not on
 const NOW = { sleep: t('PC going to sleep'), off: t('PC turning off'), restart: t('PC restarting') };
 function power() {
   const p = offline ? null : pc?.plan, err = offline ? '' : alert(fail.get('pc') || pc?.error, // no answer: what it said before is out of date
@@ -589,33 +666,42 @@ function pcSheet(id) {
   const head = (s) => `<div class="sh"><h2 id="shT">${s}</h2>${x()}</div>`;
   const sub = (s, to) => `<div class="sh"><button class="ib" id="shB" data-to="${to}" aria-label="${t`Back`}" style="margin-left:-10px">${I.left()}</button><h2 id="shT">${s}</h2>${x()}</div>`;
   const sw = (key, name, small, on, data, off) => `<div class="row"><div class="main" style="min-height:58px"><span class="txt"><span class="nm">${name}</span>${small ? `<span class="sub full">${small}</span>` : ''}</span></div><button class="tg" role="switch" id="s-${key}" aria-checked="${on}" aria-label="${name}" ${data}${off || offline ? ' disabled' : ''}><i></i></button></div>`;
-  const uses = (id) => (id === 'linux' ? [lin()?.play, lin()?.work] : [pc.uses.play.includes(id), pc.uses.work.includes(id)]).map(Boolean);
+  const nav = (to, icon, name, small, more = '') => `<div class="row"><button class="main" id="to-${to}" data-to="${to}"${more}>${icon}<span class="txt"><span class="nm">${name}</span>${small ? `<span class="sub full">${small}</span>` : ''}</span>${I.right('go')}</button></div>`, round = (i) => `<span class="ic">${I[i]()}</span>`;
+  const err = alert(fail.get('setup')), wait = sent.has('setup'), stop = wait || offline ? ' disabled' : '';
   if (id === 'look') {
     const seg = (name, now, all) => `<h3>${name}</h3><div class="seg" role="radiogroup" aria-label="${name}">${all.map(([v, n, data]) => `<button role="radio" id="v-${v}" aria-checked="${v === now}" ${data}="${v}">${n}</button>`).join('')}</div>`;
-    const hues = (name, k) => `<h3>${name}</h3><div class="hues" role="radiogroup" aria-label="${name}">${HUES.map(([h, n]) => `<button role="radio" id="h-${k}-${h}" aria-checked="${view[k] === h}" aria-label="${n}" title="${n}" data-hue="${k}" data-h="${h}"><i style="--c:${h}"></i></button>`).join('')}</div>`;
-    const l = rows(), title = (n) => (PHONE.matches ? [t`“PC” tab`, pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`] : [t`Left`, t`Right`])[n];
-    const blk = (b, i) => (b === '|' ? `<div class="blk"><h3>${title(1)}</h3></div>` : `<div class="blk${view.hide.includes(b) ? ' gone' : ''}${dragId === b ? ' drag' : ''}"><span class="grip" data-grip="${b}" aria-hidden="true">${I.grip()}</span><span class="nm">${BLOCKS[b][1]}</span><button class="ib" id="up-${b}" data-move="-1" data-b="${b}" aria-label="${t`${BLOCKS[b][1]}: move up`}"${i ? '' : ' disabled'}>${I.up()}</button><button class="ib" id="dn-${b}" data-move="1" data-b="${b}" aria-label="${t`${BLOCKS[b][1]}: move down`}"${i < l.length - 1 ? '' : ' disabled'}>${I.down()}</button><button class="tg" role="switch" id="sh-${b}" data-show="${b}" aria-checked="${!view.hide.includes(b)}" aria-label="${t`${BLOCKS[b][1]}: show`}"><i></i></button></div>`);
     const gauges = pc ? [...(pc.gpu ? [['gpu', t`Graphics`]] : []), ['cpu', t`Processor`], ...pc.disks.map((d) => [d.name, t`Drive ${esc(d.name)}`])] : [];
-    return `${head(t`Customize`)}${pc ? `<div class="row" style="padding:0 4px"><button class="main" id="to-progs" data-to="progs"><span class="ic">${I.programs()}</span><span class="txt"><span class="nm">${t`Programs and modes`}</span><span class="sub full">${t`What Play closes and Work opens`}</span></span>${I.right('go')}</button></div>` : ''}
+    return `${head(t`Customize`)}${pc ? `<div style="padding:0 4px">${nav('arrange', round('move'), t`Arrange the page`, t`Drag the blocks, hide what you don't need`)}${nav('modes', round('pad'), t`Modes`, esc(allModes().map((m) => m.title).join(', ')) || t`None yet`)}${nav('colors', round('paint'), t`Colors`, t`One for each mode`)}${nav('progs', round('programs'), t`Programs`, t`Add, rename, remove`)}</div>` : ''}
       ${seg(t`Language`, LANG, Object.entries(LANGUAGES).map(([k, n]) => [k, n, 'data-lang']))}${seg(t`Theme`, document.documentElement.dataset.theme, [['dark', t`Dark`, 'data-theme'], ['light', t`Light`, 'data-theme']])}
-      ${hues(t`Color`, 'hue')}${pc?.modes ? hues(t`Color in Play mode`, 'play') : ''}
-      <h3>${t`Blocks`}</h3><p class="what">${t`Drag a block or use the arrows. The switch hides it.`}</p><div style="padding:4px 8px 0"><h3 style="padding:12px 12px 4px">${title(0)}</h3>${l.map(blk).join('')}</div>
       ${gauges.length ? `<h3>${t`Gauges`}</h3><div style="padding:0 4px">${gauges.map(([k, n]) => sw('g-' + k, n, '', !view.dull.includes(k), `data-gauge="${esc(k)}"`)).join('')}</div>` : ''}
-      <p class="what" style="padding-top:16px">${t`This look is kept on this device only. Your phone and your computer can differ.`}</p><div class="acts" style="padding-bottom:24px"><button class="btn" id="stockB" data-stock>${t`Back to the default look`}</button></div>`;
+      <p class="what" style="padding-top:16px">${t`Colors, blocks and gauges are kept on this device only. Your phone and your computer can differ.`}</p><div class="acts" style="padding-bottom:24px"><button class="btn" id="stockB" data-stock>${t`Back to the default look`}</button></div>`;
   }
-  const err = alert(fail.get('setup')), wait = sent.has('setup');
-  if (id === 'progs') {
-    const line = (k, name, img) => { const [p, w] = uses(k); return `<div class="row"><button class="main" id="pr-${k}" data-to="prog:${k}">${img}<span class="txt"><span class="nm">${esc(name)}</span><span class="sub full">${[p && (k === 'linux' ? t`Stopped by Play` : t`Closed by Play`), w && (k === 'linux' ? t`Started by Work and in the morning` : t`Opened by Work`)].filter(Boolean).join(' · ') || t`Not in use`}</span></span>${I.right('go')}</button></div>`; };
-    return `${sub(t`Programs and modes`, 'look')}<p class="what">${t`Choose what the two modes do. Programs that neither mode uses keep working as they are.`}${pc.modes ? '' : ' ' + t`Both modes appear when each has something to do.`}</p><div style="padding:8px 4px 0">${lin() ? line('linux', 'Linux', `<span class="ic" style="--t:#e2703a">${I.linux()}</span>`) : ''}${(win?.apps ?? []).map((a) => line(a.id, a.name, `<img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30">`)).join('')}</div>
-      <div class="acts" style="padding-bottom:24px">${pc.here ? `<button class="btn dark" id="addP" data-to="add"${offline ? ' disabled' : ''}>${I.plus()}${t`Add a program`}</button>` : `<p class="note" style="padding:0">${t`Programs can be added and changed only on the PC itself. Open ${esc(pc.local)} there.`}</p>`}</div>${err}`;
+  if (id === 'colors') {
+    const at = pc ? mode()[0] : '', line = (k, icon, name) => { const c = colorOf(k); return `<div class="hue" id="hue-${k}"><p><span class="tint" style="${dye(c)}">${icon}</span>${esc(name)}${at === k ? `<span class="mb">${t`on now`}</span>` : ''}</p><div class="hues" role="radiogroup" aria-label="${esc(name)}">${HUES.map(([h, n]) => `<button role="radio" id="h-${k}-${h}" aria-checked="${c === h}" aria-label="${n}" title="${n}" data-hue="${k}" data-h="${h}"><i style="${dye(h)}"></i></button>`).join('')}</div></div>`; };
+    return `${sub(t`Colors`, 'look')}${allModes().map((m) => line(m.id, pic(m.icon), m.title)).join('')}${line('', I.pc(), t`When no mode is on`)}<p class="what" style="padding:18px 20px 24px">${t`The page changes its color together with the mode. Kept on this device only.`}</p>`;
   }
+  if (id === 'modes') {
+    const does = (m) => [m.on.length && t`Turns on: ${m.on.map(nameOf).join(', ')}`, m.off.length && t`Turns off: ${m.off.map(nameOf).join(', ')}`].filter(Boolean).join('. ') || t`Does nothing yet`;
+    return `${sub(t`Modes`, 'look')}<p class="what">${t`One tap turns some things on and others off. A mode without anything to do has no button.`}</p><div style="padding:8px 4px 0">${allModes().map((m) => nav('mode:' + m.id, tile(m.icon), esc(m.title), esc(does({ ...m, on: m.on.filter(able), off: m.off.filter(able) })))).join('')}</div>
+      <div class="acts" style="padding-bottom:24px">${pc.modes.length < 4 ? `<button class="btn dark" id="addM" data-newmode${stop}>${I.plus()}${t`Add a mode`}</button>` : `<p class="note" style="padding:0">${t`Four modes is the most that fits.`}</p>`}</div>${err}`;
+  }
+  if (id.startsWith('mode:')) {
+    const m = allModes().find((x) => x.id === id.slice(5)); if (!m) return sub('', 'modes');
+    const tri = (k, name, img, sure) => { const v = m.on.includes(k) ? 'on' : m.off.includes(k) ? 'off' : ''; return `<div class="row"><div class="main" style="min-height:58px">${img}<span class="txt nm">${esc(name)}</span></div><div class="tri" role="radiogroup" aria-label="${esc(name)}">${[['', '–', t`Leave as it is`], ['on', t`Start`, t`Turn on`], ['off', t`Stop`, t`Turn off`]].map(([x, s, long]) => `<button role="radio" id="t-${k}-${x}" data-tri="${x}" data-m="${m.id}" data-k="${k}" aria-checked="${v === x}" aria-label="${long}" title="${long}"${stop}>${s}</button>`).join('')}</div></div>`; };
+    const vols = [...new Set([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, ...(m.volume === null ? [] : [m.volume])])].sort((a, b) => a - b);
+    return `${sub(esc(m.title), 'modes')}<form class="field" id="modeF" data-m="${m.id}"><input id="modeI" value="${esc(m.name)}" placeholder="${esc(m.title)}" maxlength="24"${['play', 'work'].includes(m.id) ? '' : ' required'} aria-label="${t`Name`}"><button class="btn"${stop}>${t`Save`}</button></form>
+      <h3>${t`Picture`}</h3><div class="icons" role="radiogroup" aria-label="${t`Picture`}">${Object.keys(TINT).map((i) => `<button role="radio" id="ic-${i}" data-icon="${i}" data-m="${m.id}" aria-checked="${m.icon === i}" aria-label="${i}"${stop}>${pic(i)}</button>`).join('')}</div>
+      <h3>${t`What it does`}</h3><p class="what">${t`“Start” turns it on, “Stop” turns it off, “–” leaves it as it is.`}</p>${err}<div style="padding:4px 4px 0">${lin() ? tri('linux', 'Linux', `<span class="ic" style="--t:#e2703a">${I.linux()}</span>`) : ''}${(win?.apps ?? []).map((a) => tri('win:' + a.id, a.name, `<img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30">`)).join('')}${(svc?.groups ?? []).filter((g) => !g.restartOnly).map((g) => tri(key(g), g.name, tile(g.icon))).join('')}
+      <div class="row"><div class="main" style="min-height:58px">${round('loud')}<span class="txt nm">${t`Volume`}</span></div><select class="pick" id="volM" data-m="${m.id}" aria-label="${t`Volume`}"${stop}><option value="">${t`Leave as it is`}</option>${vols.map((v) => `<option value="${v}"${v === m.volume ? ' selected' : ''}>${v}%</option>`).join('')}</select></div></div>
+      ${linuxIn(m) === 'on' && !m.on.includes('linux') && lin() ? `<p class="note" style="padding:10px 20px 0">${t`Linux starts too, the services run in it.`}</p>` : ''}<div class="acts" style="padding-bottom:24px"><button class="btn" id="rmM" data-rmmode="${m.id}"${stop}>${t`Remove this mode`}</button></div>`;
+  }
+  if (id === 'progs') return `${sub(t`Programs`, 'look')}<p class="what">${pc.here ? t`The tiles on the page. What a mode does with them is set in “Modes”.` : t`Programs can be added and changed only on the PC itself. Open ${esc(pc.local)} there.`}</p>${pc.here ? `<div style="padding:8px 4px 0">${(win?.apps ?? []).map((a) => nav('prog:' + a.id, `<img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30">`, esc(a.name))).join('')}</div>
+      <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="addP" data-to="add"${offline ? ' disabled' : ''}>${I.plus()}${t`Add a program`}</button></div>` : ''}${err}`;
   if (id.startsWith('prog:')) {
-    const k = id.slice(5), a = k === 'linux' ? { name: 'Linux' } : win?.apps.find((x) => x.id === k); if (!a) return sub('', 'progs');
-    const [p, w] = uses(k), m = (key, now) => `data-uses="${key}" data-app="${k}"`, off = wait;
-    return `${sub(esc(a.name), 'progs')}${k !== 'linux' && pc.here ? `<form class="field" id="nameF" data-app="${k}"><input id="nameI" value="${esc(a.name)}" maxlength="60" required aria-label="${t`Name`}"><button class="btn"${off ? ' disabled' : ''}>${t`Save`}</button></form>` : ''}
-      <div style="padding:8px 4px 0">${k === 'linux' ? sw('play', t`Stopped by Play`, '', p, m('play'), off) + sw('work', t`Started by Work and in the morning`, '', w, m('work'), off) : sw('play', t`Closed by Play`, '', p, m('play'), off) + sw('work', t`Opened by Work`, '', w, m('work'), off)
-      + (pc.here ? sw('confirm', t`Ask before closing`, t`For programs with unsaved work`, a.confirm, `data-edit="confirm" data-app="${k}"`, off) + sw('keep', t`Leave open while a game runs`, t`For launchers the game needs`, a.keep, `data-edit="keep" data-app="${k}"`, off) : '')}</div>${err}
-      <div class="acts" style="padding-bottom:24px">${k !== 'linux' && pc.here ? `<button class="btn" id="rmP" data-remove="${k}"${off ? ' disabled' : ''}>${t`Remove from Flick`}</button><p class="note" style="padding:0">${t`The program stays on the PC, only its button disappears.`}</p>` : ''}</div>`;
+    const k = id.slice(5), a = win?.apps.find((x) => x.id === k); if (!a) return sub('', 'progs');
+    return `${sub(esc(a.name), 'progs')}<form class="field" id="nameF" data-app="${k}"><input id="nameI" value="${esc(a.name)}" maxlength="60" required aria-label="${t`Name`}"><button class="btn"${stop}>${t`Save`}</button></form>
+      <div style="padding:8px 4px 0">${sw('confirm', t`Ask before closing`, t`For programs with unsaved work`, a.confirm, `data-edit="confirm" data-app="${k}"`, wait) + sw('keep', t`Leave open while a game runs`, t`For launchers the game needs`, a.keep, `data-edit="keep" data-app="${k}"`, wait)}</div>${err}
+      <div class="acts" style="padding-bottom:24px"><button class="btn" id="rmP" data-remove="${k}"${stop}>${t`Remove from Flick`}</button><p class="note" style="padding:0">${t`The program stays on the PC, only its button disappears.`}</p></div>`;
   }
   if (id === 'add') {
     const l = found?.filter((p) => p.name.toLowerCase().includes(find.toLowerCase()));
@@ -624,7 +710,7 @@ function pcSheet(id) {
   if (id === 'auto') return `${head(t`Start with Windows`)}<p class="what">${t`What opens by itself when you sign in to Windows. Apps that are open now stay open.`}</p><div style="padding:12px 4px 20px">${win.apps.filter((a) => a.auto !== null).map((a) => { const v = sent.get('auto:' + a.id)?.to ?? a.auto; return `<div class="row"><div class="main" style="min-height:54px"><img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30"><span class="txt nm">${esc(a.name)}</span></div><button class="tg" role="switch" id="au-${a.id}" data-auto="${a.id}" aria-checked="${v}" aria-label="${t`${esc(a.name)}: start with Windows`}"${offline ? ' disabled' : ''}><i></i></button></div>`; }).join('')}${alert(fail.get('auto'))}</div>`;
   if (id === 'sched') {
     const s = pc.sched, off = offline || sent.has('schedule') ? ' disabled' : '', row = (k, tk, name, sub) => `<div class="row"><div class="main"><span class="txt"><span class="nm">${name}</span><span class="sub full">${sub}</span></span></div><input class="time" type="time" id="sc-${tk}" data-sched-time="${tk}" value="${s[tk]}" aria-label="${name}"${off} required><button class="tg" role="switch" id="sc-${k}" data-sched="${k}" aria-checked="${s[k]}" aria-label="${name}"${off}><i></i></button></div>`;
-    return `${head(t`Schedule`)}<div style="padding:4px 4px 0">${row('night', 'sleep', t`Sleep at night`, t`Not before this time`)}${row('morning', 'wake', t`Wake in the morning`, lin()?.work ? t`And start Linux` : t`At this time every day`)}</div>${alert(fail.get('schedule'))}
+    return `${head(t`Schedule`)}<div style="padding:4px 4px 0">${row('night', 'sleep', t`Sleep at night`, t`Not before this time`)}${row('morning', 'wake', t`Wake in the morning`, t`At this time every day`)}${s.morning ? `<div class="row"><div class="main"><span class="txt"><span class="nm">${t`And turn on`}</span><span class="sub full">${t`If nobody is at the PC`}</span></span></div><select class="pick" id="sc-start" aria-label="${t`And turn on`}"${off}>${[['', t`Nothing`], ...(lin() ? [['linux', 'Linux']] : []), ...allModes().map((m) => [m.id, esc(m.title)])].map(([v, n]) => `<option value="${v}"${v === s.start ? ' selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}</div>${alert(fail.get('schedule'))}
       <p class="what" style="padding:14px 20px 24px">${t`At night Flick waits for 20 minutes in a row when nobody touches the PC, plays, listens to music or watches a video. A minute before sleep a warning appears on the PC's screen. If you tap “Cancel”, the PC won't go to sleep again that night. If you turn the PC off with “Turn off”, it won't start by itself in the morning.`}</p>`;
   }
   if (id === 'send') return `${head(t`Send to the PC`)}<p class="what">${t`A link, text, photo or any file goes to the PC. It works through HTTP Shortcuts, a free Android app.`}</p>
@@ -651,7 +737,7 @@ function renderPc() {
   $('share').hidden = !shared; if (shared) put($('share'), shareCard());
   $('linux').hidden = !lin(); if (lin()) put($('linux'), linuxRow());
   $('wake').hidden = !offline; if (offline) put($('wake'), wake());
-  $('modes').hidden = !pc?.modes; put($('modes'), modes()); put($('power'), power()); put($('extra'), extra());
+  tools(); $('modes').hidden = !modeList().length; if (pc) put($('modes'), modes()); put($('power'), power()); put($('extra'), extra());
   linkB(); $('fileB').disabled = !!upload; put($('linkE'), upload ? `<div class="upl"><p role="status">${esc(upload.text)}<output id="upP"></output></p><button class="btn" id="upX" type="button">${t`Cancel`}</button></div>` : note ? `<p class="${note.bad ? 'err' : 'note'}" role="status" style="padding:0 16px 14px">${esc(note.text)}</p>` : '');
   if (pc) {
     $('sound').hidden = !pc.sound; put($('media'), media()); put($('hw'), hw()); $('hw').hidden = !$('hw').children.length;
@@ -673,7 +759,7 @@ async function quick(id, body, after) {
   fail.delete(id); sent.set(k, { action: body.action, to: body.value, since: Date.now(), at: Infinity }); render();
   let r = null;
   try { r = await post('/api/action', { id, ...body }); if (after) await after(r); } catch (e) { fail.set(id, e.message); if (e.code === 409) again.set(same, Date.now()); }
-  sent.delete(k); lastP = 0; if (id === 'setup') await loadPc(); else if (id !== 'sound') loadPc(); render();
+  sent.delete(k); lastP = 0; if (id === 'setup') { await loadPc(); await loadPc(); } /* the first may have been asked before the change, and the next edit builds on the answer */ else if (id !== 'sound') loadPc(); render();
   return !!r;
 }
 
@@ -698,10 +784,15 @@ async function share(what) {
 }
 async function setSched(change) {
   const next = { ...pc.sched, ...change }; if (JSON.stringify(next) === JSON.stringify(pc.sched)) return;
-  const { night, morning, sleep, wake } = next;
-  await quick('schedule', { night, morning, sleep, wake, lang: LANG }, () => { pc.sched = next; });
+  const { night, morning, sleep, wake, start } = next;
+  await quick('schedule', { night, morning, sleep, wake, start, lang: LANG }, () => { pc.sched = next; });
 }
-document.addEventListener('change', (e) => { const k = e.target.dataset?.schedTime; if (!k) return; if (e.target.value) setSched({ [k]: e.target.value }); else e.target.value = pc.sched[k]; });
+document.addEventListener('change', async (e) => {
+  const x = e.target, k = x.dataset?.schedTime;
+  if (x.id === 'sc-start') { await setSched({ start: x.value }); x.value = pc.sched.start; } // if it was refused, the old choice comes back
+  if (x.id === 'volM') { await saveMode(x.dataset.m, { volume: x.value === '' ? null : Number(x.value) }); x.value = pc.modes.find((m) => m.id === x.dataset.m)?.volume ?? ''; }
+  if (!k) return; if (e.target.value) setSched({ [k]: e.target.value }); else e.target.value = pc.sched[k];
+});
 
 // ---------- volume ----------
 const showVol = (v) => { $('vol').value = v; $('volB').style.setProperty('--v', v + '%'); $('volO').textContent = v + '%'; };
@@ -748,10 +839,12 @@ const LOSE = () => {
   const on = svc?.live ? svc.groups.filter((g) => g.state !== 'off').map((g) => g.name) : [];
   return svc?.live ? [svc.active.length && t`Running now, will be cut off: ${svc.active.map(tr).join(', ')}.`, on.length && t`These services stop: ${on.join(', ')}.`, t`Anything else in Linux stops too.`].filter(Boolean).join('\n\n') : t`Everything running in Linux will stop. Flick can't see what that is.`;
 };
-async function setMode(m) {
-  const stops = m === 'play' && lin()?.on && lin().play; if (stops && !(await ask(t`Start playing?`, LOSE(), t`Start`))) return;
-  await quick('mode', { action: m, ...(stops && svc?.active.length && { force: true }) }); lastW = 0;
+async function setMode(id) {
+  const m = modeList().find((x) => x.id === id), stops = linuxIn(m) === 'off' && lin()?.on, gone = stops ? [] : m.off.filter((k) => k.startsWith('svc:') && stands(k)[0]).map(nameOf);
+  if ((stops || gone.length) && !(await ask(t`Turn on “${m.title}”?`, stops ? LOSE() : t`These services stop: ${gone.join(', ')}.`, t`Turn on`))) return;
+  await quick('mode', { action: id, ...(stops && svc?.active.length && { force: true }) }, async () => { pc.mode = id; await loadPc(); await loadWin(); }); lastS = 0;
 }
+const saveMode = (id, change) => { const { title, ...m } = allModes().find((x) => x.id === id); return quick('setup', { action: 'mode', mode: { ...m, ...change } }); };
 // ---------- notifications ----------
 const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready) : Promise.reject(new Error('no'));
 const canPush = 'PushManager' in window && 'Notification' in window;
@@ -854,6 +947,7 @@ async function act(id, action) {
 document.addEventListener('click', (e) => {
   if (e.target.matches('#sheet,#log')) return e.target.close(); // backdrop
   const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
+  if (arr && d.show) { view.hide = view.hide.includes(d.show) ? view.hide.filter((x) => x !== d.show) : [...view.hide, d.show]; keep(); return render(); }
   if (b.id === 'theme') { localStorage.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; theme(localStorage.theme); return themeB(); }
   if (d.act) act(d.id, d.act);
   else if (d.mode) setMode(d.mode);
@@ -870,14 +964,17 @@ document.addEventListener('click', (e) => {
   else if ('wake' in d) { waking = Date.now(); render(); location.href = intent('//' + WAKE_ID, 'http-shortcuts'); }
   else if ('mem' in d) { memOpen = !memOpen; render(); }
   else if (d.sheet) { sel = d.sheet; if (sel === 'add') listPrograms(); render(); $('sheet').showModal(); $('sheet').scrollTop = 0; }
-  else if (d.to) { sel = d.to; fail.delete('setup'); if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
+  else if (d.to === 'arrange') { $('sheet').close(); arrange(true); }
+  else if (d.to) { sel = d.to; peek = null; fail.delete('setup'); if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
   else if (d.lang) { localStorage.lang = d.lang; location.reload(); }
   else if (d.theme) { localStorage.theme = d.theme; theme(d.theme); themeB(); render(); }
-  else if (d.hue) { view[d.hue] = Number(d.h); keep(); place(); render(); }
-  else if (d.move) move(d.b, rows().indexOf(d.b) + Number(d.move));
-  else if (d.show || d.gauge) { const k = d.show ? 'hide' : 'dull', v = d.show || d.gauge; view[k] = view[k].includes(v) ? view[k].filter((x) => x !== v) : [...view[k], v]; keep(); render(); }
+  else if ('hue' in d) { peek = d.hue; view.colors = { ...view.colors, [d.hue]: d.h === 'white' ? d.h : Number(d.h) }; keep(); render(); }
+  else if (d.gauge) { const v = d.gauge; view.dull = view.dull.includes(v) ? view.dull.filter((x) => x !== v) : [...view.dull, v]; keep(); render(); }
   else if ('stock' in d) { Object.assign(view, structuredClone(STOCK)); keep(); place(); render(); }
-  else if (d.uses) { const on = b.getAttribute('aria-checked') !== 'true', now = (k) => $('s-' + k).getAttribute('aria-checked') === 'true'; quick('setup', { action: 'modes', app: d.app, play: now('play'), work: now('work'), [d.uses]: on }); }
+  else if ('newmode' in d) quick('setup', { action: 'mode', mode: { name: t`New mode`, icon: 'box', on: [], off: [] } }, async (r) => { sel = 'mode:' + (await r.text()); $('sheet').scrollTop = 0; });
+  else if ('tri' in d) { const m = pc.modes.find((x) => x.id === d.m), l = (k) => [...m[k].filter((x) => x !== d.k), ...(d.tri === k ? [d.k] : [])]; saveMode(d.m, { on: l('on'), off: l('off') }); }
+  else if (d.icon) saveMode(d.m, { icon: d.icon });
+  else if (d.rmmode) ask(t`Remove “${allModes().find((m) => m.id === d.rmmode).title}”?`, t`Programs and services stay as they are.`, t`Remove`).then((y) => y && quick('setup', { action: 'mode-remove', app: d.rmmode }, () => { sel = 'modes'; }));
   else if (d.edit) edit(d.app, { [d.edit]: b.getAttribute('aria-checked') !== 'true' });
   else if (d.add) quick('setup', { action: 'add', key: d.add }, async () => { order = null; await loadWin(); sel = 'progs'; });
   else if (d.remove) quick('setup', { action: 'remove', app: d.remove }, async () => { order = null; await loadWin(); sel = 'progs'; });
@@ -888,9 +985,9 @@ document.addEventListener('click', (e) => {
   else if ('close' in d) $('sheet').close();
 });
 $('logC').innerHTML = I.x(); $('logR').innerHTML = I.redo(); $('logC').onclick = () => $('log').close(); $('logR').onclick = loadLog;
-$('sheet').addEventListener('close', () => { sel = null; });
+$('sheet').addEventListener('close', () => { sel = peek = null; render(); });
 const edit = (id, change) => { const a = win.apps.find((x) => x.id === id); return quick('setup', { action: 'edit', app: id, name: a.name, confirm: a.confirm, keep: a.keep, ...change }, () => loadWin()); };
-$('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); });
+$('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); if (e.target.id === 'modeF') saveMode(e.target.dataset.m, { name: $('modeI').value.trim() }); });
 $('sheet').addEventListener('input', (e) => { if (e.target.id === 'findI') { find = e.target.value; render(); } });
 const TABS = { pc: t('PC'), services: t('Services'), programs: t('Apps') };
 function tab(want = location.hash.slice(1)) {

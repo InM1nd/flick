@@ -141,9 +141,9 @@ export function createServices({ list, inLinux, file, log, dry, sleep }) {
     };
   }
   // What turning Linux off would cut short. Whatever could not be checked counts as running.
-  async function running() {
-    if (busy.size) return ['an action in Linux'];
-    try { return [...new Set((await fresh(true)).groups.flatMap(doing))]; } catch { return ['Linux (could not check what is running in it)']; }
+  async function running(ids) { // ids: only these services would stop
+    if (ids ? ids.some((id) => busy.has(id) || busy.has(id + '/backup')) : busy.size) return ['an action in Linux'];
+    try { return [...new Set((await fresh(true)).groups.filter((g) => !ids || ids.includes(g.id)).flatMap(doing))]; } catch { return ['Linux (could not check what is running in it)']; }
   }
 
   // ---------- actions ----------

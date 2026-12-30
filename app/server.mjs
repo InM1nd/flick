@@ -6,7 +6,7 @@ import { readFile, statfs } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createGate, isHere } from './access.mjs';
-import { change, check, DATA, DEFAULTS, load } from './config.mjs';
+import { change, check, DATA, DEFAULTS, isObject, load } from './config.mjs';
 import { language, translate } from './i18n.mjs';
 import { cover, cpu, createHelper, disks, games, minutesSince, nightOf } from './pc.mjs';
 import { createPush } from './push.mjs';
@@ -24,8 +24,8 @@ if (!loaded.config) await broken(loaded.errors); // never returns
 const CFG = loaded.config;
 for (const w of loaded.warnings) log('config: ' + w);
 const { port: PORT, address: ADDRESS, filesDir: FILES, steam: STEAM, wake: WAKE } = CFG;
-let APPS, PLAY, WORK, appById; // these can also be changed on the page
-function use({ apps, play, work }) { APPS = apps; PLAY = play; WORK = work; appById = new Map(apps.map((a) => [a.id, a])); }
+let APPS, MODES, appById; // these can also be changed on the page
+function use({ apps, modes }) { APPS = apps; MODES = modes; appById = new Map(apps.map((a) => [a.id, a])); }
 use(CFG);
 const LINUX = { ...CFG.linux, enabled: false }; // until findLinux() has found it
 // Tests: everything that acts on the PC is only written to the log. PULT_DRY is the name from before Flick was called Flick.
@@ -176,7 +176,7 @@ async function linuxView() {
   const b = busy.get('linux') ?? null;
   let on = false, error = errors.get('linux') ?? null;
   try { on = await (b ? linuxUp() : linuxSeen()); } catch (e) { error ??= e.message; }
-  return { on, busy: b, error, play: PLAY.linux, work: WORK.linux };
+  return { on, busy: b, error };
 }
 
 // ---------- actions ----------
@@ -309,17 +309,17 @@ setInterval(() => {
 
 // ---------- schedule ----------
 const SCHED = path.join(DATA, 'schedule.json'), TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-let sched = { night: false, morning: false, sleep: '02:00', wake: '07:00', lang: 'en' };
+let sched = { night: false, morning: false, sleep: '02:00', wake: '07:00', start: 'linux', lang: 'en' }; // start: what the morning turns on, "linux", the id of a mode or nothing
 try { sched = { ...sched, ...JSON.parse(readFileSync(SCHED, 'utf8')) }; } catch { /* never set */ }
 let skipNight = null, morningDone = null; // cancelled for this night; the day whose morning is done
 const armWake = (on, time = sched.wake) => helper('waketask', { on, time }, 40_000);
 if (sched.morning) armWake(true).catch((e) => log('wake task: ' + e.message));
-async function schedAct({ night, morning, sleep: from, wake: to, lang }) {
+async function schedAct({ night, morning, sleep: from, wake: to, start, lang }) {
   if (typeof night !== 'boolean' || typeof morning !== 'boolean' || !TIME.test(from) || !TIME.test(to)) return [400, 'No such action'];
   if (from === to) return [400, 'Sleep and wake times must differ'];
   if (morning !== sched.morning || (morning && to !== sched.wake)) await armWake(morning, to);
   if (to !== sched.wake || !sched.morning) morningDone = null;
-  sched = { night, morning, sleep: from, wake: to, lang: language(lang) }; skipNight = null;
+  sched = { night, morning, sleep: from, wake: to, start: start === 'linux' || MODES.some((m) => m.id === start) ? start : '', lang: language(lang) }; skipNight = null;
   writeFileSync(SCHED, JSON.stringify(sched));
   if (plan?.auto && plan.stage === 'wait') plan = null; // starts over with the new times
   log(`schedule ${JSON.stringify(sched)}`); return [200, 'ok'];
@@ -328,13 +328,13 @@ async function schedTick(now = new Date()) {
   const night = sched.night ? nightOf(now, sched.sleep, sched.wake) : null, day = now.toDateString();
   if (plan?.auto && plan.stage === 'wait' && !night) plan = null;
   if (night && night !== skipNight && !plan && !busy.has('linux')) { log('night begins'); launch(plan = { action: 'sleep', when: 'idle', auto: true, lang: sched.lang, stage: 'wait', at: null, why: [] }); }
-  // The PC is awake and nobody is there: start Linux for the day. If somebody is there, the choice is theirs.
+  // The PC is awake and nobody is there: start the day. If somebody is there, the choice is theirs.
   if (sched.morning && morningDone !== day && minutesSince(now, sched.wake) < 10) {
     morningDone = day;
-    if (!LINUX.enabled || !WORK.linux) return;
-    const who = (await linuxUp().catch(() => true)) ? ['Linux'] : await occupied();
-    log(`morning: ${who.length ? 'nothing to do, ' + who.join(', ') : 'starting Linux'}`);
-    if (!who.length) await act({ id: 'linux', action: 'on' });
+    const start = sched.start, linux = start === 'linux'; if (linux ? !LINUX.enabled : !MODES.some((m) => m.id === start)) return;
+    const who = linux && (await linuxUp().catch(() => true)) ? ['Linux'] : await occupied();
+    log(`morning: ${who.length ? 'nothing to do, ' + who.join(', ') : 'starting ' + start}`);
+    if (!who.length) await (linux ? act({ id: 'linux', action: 'on' }) : modeAct({ action: start }));
   }
 }
 setInterval(() => schedTick().catch((e) => log('schedule: ' + e.message)), T.tick).unref();
@@ -360,31 +360,44 @@ async function pcView(here) {
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: (PLAY.close.length || (LINUX.enabled && PLAY.linux)) && (WORK.open.length || (LINUX.enabled && WORK.linux)) ? { play: PLAY.close, work: WORK.open } : null, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`, uses: { play: PLAY.close, work: WORK.open },
+    linux, services: !!services && !!linux, modes: MODES, mode: lastMode, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`,
   };
 }
+// A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
+let lastMode = null; // two modes may fit at once, then the one that was chosen is lit
 async function modeAct({ action, force }) {
-  if (!['play', 'work'].includes(action)) return [400, 'No such action'];
+  const m = MODES.find((x) => x.id === action); if (!m) return [400, 'No such action'];
   if (plan && !loose()) return [409, 'The PC is just turning off'];
-  const on = action === 'work';
-  if (LINUX.enabled && (on ? WORK : PLAY).linux && (await linuxUp().catch(() => null)) !== on) { const r = await act({ id: 'linux', action: on ? 'on' : 'off', force }); if (r[0] !== 202) return r; }
-  const game = on || !PLAY.close.some((id) => appById.get(id).keepDuringGame) ? null : await steamGame().catch(() => 'unknown');
-  for (const id of on ? WORK.open : PLAY.close.filter((x) => !(game && appById.get(x).keepDuringGame))) await act({ id: 'win:' + id, action: on ? 'on' : 'off' });
+  const ids = (l, pre) => l.filter((id) => id.startsWith(pre)), linux = !LINUX.enabled ? null : m.off.includes('linux') ? 'off' : m.on.some((id) => !id.startsWith('win:')) ? 'on' : null; // a service needs Linux
+  const inside = !LINUX.enabled || linux === 'off' ? [] : ['off', 'on'].flatMap((action) => ids(m[action], 'svc:').map((id) => ({ id, action })));
+  const stops = inside.filter((x) => x.action === 'off').map((x) => x.id.slice(4)), cut = stops.length && force !== true && (await linuxUp().catch(() => false)) ? await services.running(stops) : [];
+  if (cut.length) return [409, `Running now: ${cut.join(', ')}. Tap again to continue anyway.`];
+  if (linux && (await linuxUp().catch(() => null)) !== (linux === 'on')) { const r = await act({ id: 'linux', action: linux, force }); if (r[0] !== 202) return r; }
+  lastMode = m.id;
+  const keep = (id) => appById.get(id.slice(4))?.keepDuringGame, game = ids(m.off, 'win:').some(keep) ? await steamGame().catch(() => 'unknown') : null;
+  // Still switching from the mode before: its turn comes after that, unless yet another mode is chosen meanwhile.
+  const go = async (x) => { while (lastMode === m.id) { const [code, text] = await act(x); if (code === 409 && text.startsWith('Wait')) { await sleep(500); continue; } if (code !== 202) log(`mode ${m.id}: ${x.id} ${x.action}: ${text}`); return; } };
+  for (const id of ids(m.off, 'win:')) if (!(game && keep(id))) go({ id, action: 'off' });
+  for (const id of ids(m.on, 'win:')) go({ id, action: 'on' });
+  if (m.volume !== null) helper('volume', { value: m.volume }).catch((e) => log('mode volume: ' + e.message));
+  if (inside.length) (async () => { // after the answer: Linux may need half a minute to start
+    while (busy.has('linux')) await sleep(500);
+    for (const x of inside) await go(x);
+  })().catch((e) => log('mode: ' + e.message));
   return [202, 'ok'];
 }
-// "Programs and modes" on the page. Adding a program gives everybody with access a button for it, so that is possible only on the PC itself, and only from the Start menu list.
+// "Modes" and "Programs" on the page. Adding a program gives everybody with access a button for it, so that is possible only on the PC itself, and only from the Start menu list.
 let offered = null; // the last list, by key: the page sends a key, never a path
 const slug = (name) => { const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 26).replace(/-+$/, '') || 'app'; for (let n = 1; ; n++) { const id = n === 1 ? base : `${base}-${n}`; if (!appById.has(id)) return id; } };
 const HERE_ONLY = [403, 'This can be changed only on the PC itself'];
 async function setupAct({ action, key, app, ...b }, here) {
-  if (action === 'modes') { // which mode closes or opens it; Linux too
-    if (typeof b.play !== 'boolean' || typeof b.work !== 'boolean' || !(app === 'linux' ? LINUX.enabled : appById.has(app))) return [400, 'No such action'];
-    use(change((c) => {
-      const play = (c.play ??= {}), work = (c.work ??= {}), put = (l = [], on) => [...l.filter((x) => x !== app), ...(on ? [app] : [])];
-      if (app === 'linux') { play.linux = b.play; work.linux = b.work; } else { play.close = put(play.close, b.play); work.open = put(work.open, b.work); }
-    }));
-    return [200, 'ok'];
+  // A mode can only switch what has a switch already, so any device may change it. The whole mode comes, change() checks it.
+  if (action === 'mode' && isObject(b.mode)) {
+    const { id = [1, 2, 3, 4].map((n) => 'mode-' + n).find((x) => !MODES.some((m) => m.id === x)), ...m } = b.mode;
+    use(change((c) => { const l = (c.modes ??= []), i = l.findIndex((x) => x.id === id); if (i < 0) l.push({ id, ...m }); else l[i] = { id, ...m }; }));
+    return [200, id];
   }
+  if (action === 'mode-remove' && MODES.some((m) => m.id === app)) { use(change((c) => { c.modes = c.modes.filter((m) => m.id !== app); })); return [200, 'ok']; }
   if (!here) return HERE_ONLY;
   if (action === 'list') {
     const { programs } = await once('programs', {}, 60_000), have = new Set(APPS.flatMap((a) => a.processes.map((p) => p.toLowerCase())));
@@ -401,7 +414,7 @@ async function setupAct({ action, key, app, ...b }, here) {
   } else if (action === 'edit' && appById.has(app)) {
     use(change((c) => { const a = c.apps.find((x) => x.id === app); a.name = String(b.name ?? '').trim(); a.confirm = b.confirm; a.keepDuringGame = b.keep; }));
   } else if (action === 'remove' && appById.has(app)) {
-    use(change((c) => { c.apps = c.apps.filter((x) => x.id !== app); if (c.play?.close) c.play.close = c.play.close.filter((x) => x !== app); if (c.work?.open) c.work.open = c.work.open.filter((x) => x !== app); }));
+    use(change((c) => { c.apps = c.apps.filter((x) => x.id !== app); for (const m of c.modes ?? []) for (const k of ['on', 'off']) if (m[k]) m[k] = m[k].filter((x) => x !== 'win:' + app); }));
     rmSync(path.join(ICONS, app + '.png'), { force: true }); letters.delete(app); errors.delete('win:' + app);
   } else return [400, 'No such action'];
   log(`setup ${action} ${app ?? ''}`); await windows.refresh().catch(() => {}); return [200, 'ok'];

@@ -6,11 +6,11 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 
 ![Flick on a computer: modes, Linux switch, power buttons, sound, memory, programs and games](docs/desktop.webp)
 
-![Flick on a phone: dark, light, and the Customize panel](docs/phone.webp)
+![Flick on a phone: Music mode, light theme, a colour for each mode, arranging the page](docs/phone.webp)
 
 - **Power:** sleep, turn off, restart, a sleep timer, sleep at night when nobody uses the PC, wake in the morning. Flick checks for a running game first.
 - **Programs:** open and close the ones you choose, see how much memory they take, choose what starts with Windows.
-- **Play and Work:** one tap closes what gets in the way of a game, or opens what you need for work.
+- **Modes:** one tap closes what gets in the way of a game, or opens what you need for work. Play and Work are there from the start; rename them, change what they do, add two more.
 - **Steam:** start an installed game.
 - **Sound:** volume, mute, pause, next track.
 - **From phone to PC:** open a link, put text on the clipboard, send files. On Android also from the Share menu.
@@ -18,7 +18,7 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 - **Linux (WSL):** if you have it, switch it off to free its memory, and on again.
 - **Services in Linux (optional):** if you run Docker Compose projects or systemd services there, list them in `config.json` and get a switch, state, logs, backups and logins for each. Without a list there is no trace of this.
 - **Wake from the phone:** Android, on home Wi-Fi.
-- **Yours to arrange:** move and hide blocks, pick colours, choose programs and what each mode does.
+- **Yours to arrange:** drag the blocks around the page, hide what you don't need, give every mode its own colour.
 
 English, Russian and Ukrainian. No account, no cloud server, no telemetry, no npm packages.
 
@@ -76,12 +76,13 @@ To try Flick without letting it do anything, set `"dryRun": true` in `config.jso
 
 The button with the sliders at the top right.
 
-- **Language, theme, colours.** One colour for every day, one for while Play is on.
-- **Blocks.** Drag them or use the arrows, on a computer also between the two columns. The switch hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
-- **Gauges.** Choose which of them to show.
-- **Programs and modes.** Choose what **Play** closes and **Work** opens, Linux included. On the PC itself you can also add programs from the Start menu, rename and remove them.
+- **Arrange the page.** Drag the blocks with the mouse, also between the two columns. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
+- **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
+- **Colors.** One for each mode and one for the time when none is on.
+- **Programs.** On the PC itself: add programs from the Start menu, rename and remove them.
+- **Language, theme, gauges.**
 
-The look is kept on each device, so phone and laptop can differ. Programs and modes are the same everywhere.
+Colours, blocks and gauges are kept on each device, so phone and laptop can differ. Programs and modes are the same everywhere.
 Programs can be added only on the PC itself (`http://localhost:8450`), so that a lost phone cannot be used to start something new there.
 
 ## Open it from the phone
@@ -132,10 +133,7 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `disks` | `["C"]` | Drives to show |
 | `steam` | `""` | Steam folder. Empty: no games |
 | `apps` | `[]` | Your programs, see below |
-| `play.close` | `[]` | Ids of the programs that **Play** closes |
-| `play.linux` | `false` | **Play** also stops Linux |
-| `work.open` | `[]` | Ids of the programs that **Work** opens |
-| `work.linux` | `false` | **Work** also starts Linux, and so does waking in the morning |
+| `modes` | `[]` | Up to four modes, see below. Setup writes Play and Work |
 | `wake.mac`, `wake.broadcast` | `""` | Address of the network card and broadcast address of the home network, for waking. `ipconfig /all` shows the first |
 | `linux.enabled` | `"auto"` | `"auto"`: show the switch if there is a Linux in WSL. `false`: never. `true`: like `"auto"`, and `Check.cmd` reports it if there is none |
 | `linux.distro` | `""` | Name from `wsl --list`. Empty: the default one |
@@ -143,11 +141,27 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `services` | `[]` | Your services in Linux, see [below](#services-in-linux) |
 | `dryRun` | `false` | Do nothing, only write to the log |
 
-The **Play** and **Work** buttons appear when each of them has something to do.
+### Modes by hand
+
+**Customize → Modes** writes this for you.
+
+```json
+{ "id": "music", "name": "Music", "icon": "music", "on": ["win:spotify"], "off": ["linux", "win:discord"], "volume": 30 }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Short name, only `a-z`, `0-9` and `-` |
+| `name` | Name on the button. `play` and `work` may go without: then it is Play or Work in the language of the page |
+| `icon` | Optional. One of the [pictures for services](#services-in-linux) |
+| `on`, `off` | What it turns on and off: `linux`, `win:<id>` from `apps`, `svc:<id>` from `services`. A service that is turned on brings Linux with it |
+| `volume` | Optional. 0 to 100 |
+
+What a mode does not name stays as it is. A mode is lit while everything in it is the way the mode wants it. If a mode would stop something that is running in Linux, Flick asks first. A mode without anything to do has no button. In **Schedule** you can choose what starts after waking in the morning: nothing, Linux or a mode.
 
 ### Programs by hand
 
-**Customize → Programs and modes → Add a program** writes this for you. By hand you can set more:
+**Customize → Programs → Add a program** writes this for you. By hand you can set more:
 
 ```json
 {
@@ -170,7 +184,7 @@ The **Play** and **Work** buttons appear when each of them has something to do.
 | `args` | Optional. Arguments for starting |
 | `quitArgs` | Optional. Arguments that make the program quit by itself, if it has such a command. It is then never forced to close |
 | `confirm` | Optional. `true`: ask before closing |
-| `keepDuringGame` | Optional. `true`: **Play** leaves it open while a Steam game runs |
+| `keepDuringGame` | Optional. `true`: a mode leaves it open while a Steam game runs |
 | `autostart` | Optional. For the autostart switch: `run` is the name in the registry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, `store` is `<package family>\\<task>` of a Store app, `task` is an extra scheduled task |
 
 **Closing a program:** Flick asks it to close and ends it after 3 seconds. Unsaved work in it is lost. Set `confirm`, or do not list programs in which you write.
