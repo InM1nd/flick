@@ -1,0 +1,14 @@
+{
+  "name": "flick",
+  "version": "1.0.0",
+  "description": "A small control panel for your own Windows PC that opens on your phone over Tailscale.",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Oleksandr Zabolotnyi",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node setup.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

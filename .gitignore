@@ -1,0 +1,14 @@
+# Personal: settings, keys, history. Never commit these.
+/config.json
+/config.old.json
+/data/
+push.json
+schedule.json
+last-overview.json
+told.json
+restore.json
+wake-ready
+*.log
+*.bak
+*.tmp
+node_modules/

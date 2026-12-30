@@ -1,0 +1,33 @@
+{
+  "port": 8450,
+  "address": "my-pc.example.ts.net",
+  "allowedLogins": ["you@example.com"],
+  "language": "auto",
+  "filesDir": "",
+  "disks": ["C"],
+  "steam": "C:\\Program Files (x86)\\Steam",
+  "apps": [
+    {
+      "id": "discord",
+      "name": "Discord",
+      "processes": ["Discord"],
+      "exe": "%LOCALAPPDATA%\\Discord\\Discord.exe",
+      "args": ["--processStart", "Discord.exe", "--process-start-args", "--start-inactive"],
+      "autostart": { "run": "Discord" }
+    },
+    {
+      "id": "onedrive",
+      "name": "OneDrive",
+      "processes": ["OneDrive"],
+      "exe": "%LOCALAPPDATA%\\Microsoft\\OneDrive\\OneDrive.exe",
+      "args": ["/background"],
+      "quitArgs": ["/shutdown"],
+      "autostart": { "run": "OneDrive", "task": "OneDrive Startup Task*" }
+    }
+  ],
+  "play": { "close": ["discord", "onedrive"], "linux": false },
+  "work": { "open": ["onedrive"], "linux": false },
+  "wake": { "mac": "00-11-22-33-44-55", "broadcast": "192.168.1.255" },
+  "linux": { "enabled": "auto", "distro": "", "beforeStop": [] },
+  "dryRun": false
+}
