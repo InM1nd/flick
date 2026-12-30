@@ -1,7 +1,7 @@
 // Flick: serves the page and controls this Windows PC. Settings come from config.json.
 // No dependencies. Listens on 127.0.0.1 only; `tailscale serve` can publish it to your own devices, and access.mjs decides who may come in.
 import http from 'node:http';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { readFile, statfs } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -339,6 +339,21 @@ async function schedTick(now = new Date()) {
 }
 setInterval(() => schedTick().catch((e) => log('schedule: ' + e.message)), T.tick).unref();
 
+// ---------- the look: one for all devices ----------
+// Only plain data with plain names is taken. What the names mean is up to the page, which cleans what it gets.
+const LOOK = path.join(DATA, 'look.json'), NAME = /^[A-Za-z0-9-]{0,40}$/;
+const tidy = (v, deep = 5) => typeof v === 'boolean' || Number.isFinite(v) || (typeof v === 'string' ? NAME.test(v) : !!v && typeof v === 'object' && deep > 0 && (Array.isArray(v) ? v.every((x) => tidy(x, deep - 1)) : Object.entries(v).every(([k, x]) => NAME.test(k) && k !== 'constructor' && k !== 'prototype' && tidy(x, deep - 1))));
+const isLook = (l) => !!l && typeof l === 'object' && !Array.isArray(l) && tidy(l) && (!Object.hasOwn(l, 'theme') || ['dark', 'light'].includes(l.theme)) && JSON.stringify(l).length <= 6000;
+let look = null; // { rev, look }, or null while no device has changed anything
+try { const l = JSON.parse(readFileSync(LOOK, 'utf8')); if (Number.isSafeInteger(l?.rev) && isLook(l.look)) look = { rev: l.rev, look: l.look }; else log('look.json: cannot be used'); } catch (e) { if (e.code !== 'ENOENT') log('look.json: ' + e.message); }
+async function lookAct({ look: change }) { // a device sends only the parts it has changed, so two devices do not undo each other
+  const all = isLook(change) && { ...look?.look, ...change };
+  if (!all || !isLook(all)) return [400, 'No such action'];
+  const next = { rev: Math.max(Date.now(), (look?.rev ?? 0) + 1), look: all }; // the time: a lost file must not bring an old number back
+  writeFileSync(LOOK + '.tmp', JSON.stringify(next)); renameSync(LOOK + '.tmp', LOOK); look = next;
+  return [200, JSON.stringify(look)];
+}
+
 // ---------- the PC tab ----------
 const push = createPush(path.join(DATA, 'push.json'), log, DRY);
 if (services) {
@@ -360,7 +375,7 @@ async function pcView(here) {
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`,
+    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, look, local: `http://localhost:${PORT}`,
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
@@ -439,7 +454,7 @@ function remember(key, value) {
 }
 // Quick things: the answer comes when it is done.
 const quick = {
-  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct,
+  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct,
   async sound({ action, value }) {
     if (action === 'volume' && Number.isInteger(value) && value >= 0 && value <= 100) await helper('volume', { value });
     else if (action === 'mute' && typeof value === 'boolean') await helper('mute', { value });

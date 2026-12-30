@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1510">
-<script>/* dark unless the user picked light; set before the first paint */
+<script>/* dark unless the user picked light, and the saved colour; set before the first paint */
 const theme = (v) => { document.documentElement.dataset.theme = v; document.querySelector('[name=theme-color]').content = v === 'light' ? '#eaf3ed' : '#0a1510'; };
-theme(localStorage.theme === 'light' ? 'light' : 'dark');</script>
+theme(localStorage.theme === 'light' ? 'light' : 'dark');
+try { const c = JSON.parse(localStorage.look).colors[''], s = document.documentElement.style; if (c === 'white') s.setProperty('--kn', 0); else if (Number.isFinite(c)) s.setProperty('--hn', c); } catch { /* never changed */ }</script>
 <title>Flick</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/tab.png">
@@ -500,19 +501,45 @@ function details(m) {
   return `<div class="det"><p class="mb">${t`${size(m.used)} of ${size(m.total)} used`}</p><div><h3>${t`Heaviest apps`}</h3><ul>${m.top.map((a) => `<li style="--w:${(a.mem / max) * 100}%"><span>${esc(tr(a.name))}</span><span class="mb">${size(a.mem)}</span></li>`).join('')}</ul></div><div><h3>${t`System`}</h3><ul>${known.map(line).join('')}${line([t`Shared, drivers and other`, rest])}</ul>${p.nonpaged > 2 * GB ? `<p class="note">${t`The non-paged pool is over 2 GB: a driver may be leaking memory.`}</p>` : ''}${m.exact ? '' : `<p class="note">${t`Exact Windows counters are unavailable, so app numbers are too high.`}</p>`}</div></div>`;
 }
 
-// ---------- the look: kept on this device, so a phone and a computer can differ ----------
+// ---------- the look ----------
 const BLOCKS = { modes: ['modes', t`Modes`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
 const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['services', 'apps', 'games', 'logins'], hide: [], dull: [], colors: {} };
 const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`], ['white', t`White`]];
-const view = (() => { // a newer Flick may know more blocks than the saved look
-  let v; try { v = JSON.parse(localStorage.look); } catch { /* never changed */ }
+function clean(v) { // the saved look or the shared one. A newer Flick may know more blocks than it, and an older one fewer
   v = { ...structuredClone(STOCK), ...(v?.hue && { colors: { '': v.hue, work: v.hue, play: v.play } }), ...v }; delete v.hue; delete v.play; /* the first version had two colours */
-  const known = (l) => (Array.isArray(l) ? l.filter((x, i) => BLOCKS[x] && l.indexOf(x) === i) : []);
+  const known = (l) => (Array.isArray(l) ? l.filter((x, i) => typeof x === 'string' && Object.hasOwn(BLOCKS, x) && l.indexOf(x) === i) : []);
   v.left = known(v.left); v.right = known(v.right).filter((x) => !v.left.includes(x)); for (const k of ['left', 'right']) v[k].push(...STOCK[k].filter((x) => !v.left.includes(x) && !v.right.includes(x)));
-  for (const k of ['hide', 'dull']) if (!Array.isArray(v[k])) v[k] = [];
-  return v;
-})();
-const keep = () => { try { localStorage.look = JSON.stringify(view); } catch { /* private window */ } };
+  for (const k of ['hide', 'dull']) v[k] = Array.isArray(v[k]) ? v[k].filter((x) => typeof x === 'string') : [];
+  v.colors = Object.fromEntries(Object.entries(v.colors ?? {}).filter(([, c]) => HUES.some(([h]) => h === c)));
+  return Object.fromEntries(Object.keys(STOCK).map((k) => [k, v[k]]));
+}
+const stored = (k) => { try { return JSON.parse(localStorage[k]); } catch { return null; } }, store = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch { /* private window */ } };
+const view = clean(stored('look'));
+// ---------- the same look on all devices: the shared one is on the PC, see lookAct in server.mjs, and this device keeps a copy for the time when the PC is off ----------
+const synced = () => localStorage.lookOwn !== '1';
+const whole = (l) => { const { theme: c, ...v } = structuredClone(l ?? {}); return { ...clean(v), theme: c === 'light' ? 'light' : 'dark' }; };
+const now = () => ({ ...view, theme: document.documentElement.dataset.theme });
+let base, rev = 0, common = null, savedAt = 0, saving = false, refused = false; // base: what this device and the PC agreed on; rev: the shared look shown here; common: the newest one from the PC
+const agree = (l) => { base = structuredClone(l); store('lookBase', base); };
+agree(stored('lookBase') ? whole(stored('lookBase')) : now());
+const changed = (from = base) => Object.fromEntries(Object.entries(now()).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(from[k]))); // here, and the PC does not know it yet
+function show({ theme: c, ...v }) {
+  const f = document.activeElement; Object.assign(view, v); store('look', view); theme(localStorage.theme = c); themeB(); place();
+  if (f !== document.activeElement) f.focus({ preventScroll: true }); // a block that moves loses the focus
+}
+function sync() { // after every change here and every answer of the PC
+  if (!synced()) { agree(now()); rev = 0; fail.delete('look'); return; }
+  if (!pc || saving) return;
+  if (common && common.rev !== rev && !arr && !drag) { const mine = changed(), l = whole(common.look); rev = common.rev; agree(l); show(whole({ ...l, ...mine })); } // cleaned once more: a block must not end up in two columns
+  if (refused || (!common && !localStorage.look)) return;
+  const part = structuredClone(changed(common ? base : whole())); if (!Object.keys(part).length) return; // nothing is shared yet: all that differs from the default look
+  saving = true;
+  post('/api/action', { id: 'look', look: part }, AbortSignal.timeout(10000)).then((r) => r.json()).then((l) => { common = l; savedAt = Date.now(); agree({ ...base, ...part }); fail.delete('look'); }, (e) => {
+    fail.set('look', e.message); if (e.code >= 400 && e.code < 500) { refused = true; rev = 0; agree(now()); } // refused: back to the shared look. Otherwise it is sent again after the next answer of the PC
+    return true;
+  }).then((failed) => { saving = false; if (!failed || refused) sync(); render(); });
+}
+const keep = () => { store('look', view); refused = false; sync(); };
 // One colour for every mode, and '' for the time when none is on.
 const colorOf = (id) => (HUES.some(([h]) => h === view.colors?.[id]) ? view.colors[id] : { '': 158, play: 250, work: 158 }[id] ?? [295, 55, 345, 195][(pc?.modes ?? []).findIndex((m) => m.id === id)] ?? 295);
 const dye = (c) => `--c:${c === 'white' ? 0 : c};--ck:${c === 'white' ? 0 : 1}`;
@@ -536,6 +563,7 @@ function columns() {
 function arrange(on) {
   arr = on; if (!on) drop(); document.body.classList.toggle('arr', on); $('bar').hidden = !on;
   $('left').dataset.col = PHONE.matches ? t`“PC” tab` : t`Left`; $('programs').dataset.col = !PHONE.matches ? t`Right` : pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`;
+  if (!on) sync(); // what came meanwhile
   render(); if (on) { scrollTo(0, 0); $('barD').focus({ preventScroll: true }); }
 }
 function tools() {
@@ -674,11 +702,11 @@ function pcSheet(id) {
     return `${head(t`Customize`)}${pc ? `<div style="padding:0 4px">${nav('arrange', round('move'), t`Arrange the page`, t`Drag the blocks, hide what you don't need`)}${nav('modes', round('pad'), t`Modes`, esc(allModes().map((m) => m.title).join(', ')) || t`None yet`)}${nav('colors', round('paint'), t`Colors`, t`One for each mode`)}${nav('progs', round('programs'), t`Programs`, t`Add, rename, remove`)}</div>` : ''}
       ${seg(t`Language`, LANG, Object.entries(LANGUAGES).map(([k, n]) => [k, n, 'data-lang']))}${seg(t`Theme`, document.documentElement.dataset.theme, [['dark', t`Dark`, 'data-theme'], ['light', t`Light`, 'data-theme']])}
       ${gauges.length ? `<h3>${t`Gauges`}</h3><div style="padding:0 4px">${gauges.map(([k, n]) => sw('g-' + k, n, '', !view.dull.includes(k), `data-gauge="${esc(k)}"`)).join('')}</div>` : ''}
-      <p class="what" style="padding-top:16px">${t`Colors, blocks and gauges are kept on this device only. Your phone and your computer can differ.`}</p><div class="acts" style="padding-bottom:24px"><button class="btn" id="stockB" data-stock>${t`Back to the default look`}</button></div>`;
+      <div style="padding:16px 4px 0">${sw('sync', t`Same look on all devices`, synced() ? t`Theme, colors, blocks and gauges. Turn it off to give this device a look of its own.` : t`This device has a look of its own. If you turn this on, the shared look replaces it.`, synced(), 'data-sync')}</div>${alert(fail.get('look'), 'padding:4px 20px')}<div class="acts" style="padding-bottom:24px"><button class="btn" id="stockB" data-stock>${t`Back to the default look`}</button></div>`;
   }
   if (id === 'colors') {
     const at = pc ? mode()[0] : '', line = (k, icon, name) => { const c = colorOf(k); return `<div class="hue" id="hue-${k}"><p><span class="tint" style="${dye(c)}">${icon}</span>${esc(name)}${at === k ? `<span class="mb">${t`on now`}</span>` : ''}</p><div class="hues" role="radiogroup" aria-label="${esc(name)}">${HUES.map(([h, n]) => `<button role="radio" id="h-${k}-${h}" aria-checked="${c === h}" aria-label="${n}" title="${n}" data-hue="${k}" data-h="${h}"><i style="${dye(h)}"></i></button>`).join('')}</div></div>`; };
-    return `${sub(t`Colors`, 'look')}${allModes().map((m) => line(m.id, pic(m.icon), m.title)).join('')}${line('', I.pc(), t`When no mode is on`)}<p class="what" style="padding:18px 20px 24px">${t`The page changes its color together with the mode. Kept on this device only.`}</p>`;
+    return `${sub(t`Colors`, 'look')}${allModes().map((m) => line(m.id, pic(m.icon), m.title)).join('')}${line('', I.pc(), t`When no mode is on`)}<p class="what" style="padding:18px 20px 24px">${t`The page changes its color together with the mode.`}</p>${alert(fail.get('look'), 'padding:0 20px 24px')}`;
   }
   if (id === 'modes') {
     const does = (m) => [m.on.length && t`Turns on: ${m.on.map(nameOf).join(', ')}`, m.off.length && t`Turns off: ${m.off.map(nameOf).join(', ')}`].filter(Boolean).join('. ') || t`Does nothing yet`;
@@ -892,7 +920,7 @@ function patch(a, b) {
 function render() {
   renderPc();
   const l = lin(), b = l && busyOf('linux', l.busy);
-  const [c, say] = offline ? ['bad', t`Can't reach the PC`] : !pc ? ['', t`Loading…`] : pc.plan && !loose() ? ['wait', NOW[pc.plan.action]] : b ? ['wait', b.action === 'off' ? t`Linux is stopping` : t`Linux is starting`] : l && (fail.get('linux') || l.error) ? ['bad', t`Check: ${'Linux'}`] : winErr ? ['bad', t`Windows did not answer`] : l && !l.on ? ['', t`Linux is off`] : svc?.live && svc.groups.some((g) => ill(g) || stale(g.backup)) ? ['bad', t`Check: ${svc.groups.filter((g) => ill(g) || stale(g.backup)).map((g) => g.name).join(', ')}`] : svc?.live && svc.groups.some((g) => g.state === 'off') ? ['', t`Off: ${svc.groups.filter((g) => g.state === 'off').map((g) => g.name).join(', ')}`] : ['on', t`All good`];
+  const [c, say] = offline ? ['bad', t`Can't reach the PC`] : !pc ? ['', t`Loading…`] : fail.get('look') ? ['bad', t`The look is not saved`] : pc.plan && !loose() ? ['wait', NOW[pc.plan.action]] : b ? ['wait', b.action === 'off' ? t`Linux is stopping` : t`Linux is starting`] : l && (fail.get('linux') || l.error) ? ['bad', t`Check: ${'Linux'}`] : winErr ? ['bad', t`Windows did not answer`] : l && !l.on ? ['', t`Linux is off`] : svc?.live && svc.groups.some((g) => ill(g) || stale(g.backup)) ? ['bad', t`Check: ${svc.groups.filter((g) => ill(g) || stale(g.backup)).map((g) => g.name).join(', ')}`] : svc?.live && svc.groups.some((g) => g.state === 'off') ? ['', t`Off: ${svc.groups.filter((g) => g.state === 'off').map((g) => g.name).join(', ')}`] : ['on', t`All good`];
   put($('sum'), `<span class="dot ${c}"></span><span>${esc(say)}</span>`);
   if (sel) put($('sheet'), pcSheet(sel));
   put($('mem'), memory());
@@ -906,13 +934,13 @@ function render() {
 }
 
 async function get(url, ms = 30000) { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(offline ? 5000 : ms) }); if (!r.ok) throw new Error(await r.text()); return r.json(); }
-const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Control': '1' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t`Can't reach the PC`); }).then(async (r) => { if (!r.ok) throw Object.assign(new Error(await r.text()), { code: r.status }); return r; });
+const post = (url, body, signal) => fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'X-Control': '1' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t`Can't reach the PC`); }).then(async (r) => { if (!r.ok) throw Object.assign(new Error(await r.text()), { code: r.status }); return r; });
 let lastW = 0, lastP = 0, lastS = 0;
 const once = (fn) => { let p = null; return () => (p ??= fn().finally(() => { p = null; })); };
 const kind = (k) => (/^(win|svc):/.exec(k)?.[1] ?? 'pc');
 const settle = (t, of) => /* what was clicked before this answer is in it */ { for (const [k, v] of sent) if (v.at < t && kind(k) === of) sent.delete(k); };
 const loadWin = once(async () => { const t = Date.now(); try { win = await get('/api/windows'); winErr = null; settle(t, 'win'); } catch (e) { winErr = e.message; } render(); });
-const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if (pc?.mode?.busy && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
+const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if (pc?.mode?.busy && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (t0 >= savedAt) common = pc.look; /* asked earlier: it may not know what was saved here */ sync(); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
 const loadSvc = once(async () => { const t = Date.now(); try { svc = await get('/api/services'); settle(t, 'svc'); } catch { /* loadPc tells when the PC is gone */ } render(); });
 const sends = (of) => [...sent.keys()].some((k) => kind(k) === of && k !== 'push');
 const anyBusy = () => sends('pc') || lin()?.busy || pc?.mode?.busy;
@@ -949,7 +977,7 @@ document.addEventListener('click', (e) => {
   if (e.target.matches('#sheet,#log')) return e.target.close(); // backdrop
   const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
   if (arr && d.show) { view.hide = view.hide.includes(d.show) ? view.hide.filter((x) => x !== d.show) : [...view.hide, d.show]; keep(); return render(); }
-  if (b.id === 'theme') { localStorage.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; theme(localStorage.theme); return themeB(); }
+  if (b.id === 'theme') { localStorage.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; theme(localStorage.theme); keep(); return themeB(); }
   if (d.act) act(d.id, d.act);
   else if (d.mode) setMode(d.mode);
   else if (d.pc) { const force = d.when === 'now' && openNow().length > 0; $('sheet').close(); quick('pc', { action: d.pc, lang: LANG, ...(d.when && { when: d.when }), ...(d.min && { min: Number(d.min) }), ...(force && { force }) }); }
@@ -968,9 +996,10 @@ document.addEventListener('click', (e) => {
   else if (d.to === 'arrange') { $('sheet').close(); arrange(true); }
   else if (d.to) { sel = d.to; peek = null; fail.delete('setup'); if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
   else if (d.lang) { localStorage.lang = d.lang; location.reload(); }
-  else if (d.theme) { localStorage.theme = d.theme; theme(d.theme); themeB(); render(); }
+  else if (d.theme) { localStorage.theme = d.theme; theme(d.theme); themeB(); keep(); render(); }
   else if ('hue' in d) { peek = d.hue; view.colors = { ...view.colors, [d.hue]: d.h === 'white' ? d.h : Number(d.h) }; keep(); render(); }
   else if (d.gauge) { const v = d.gauge; view.dull = view.dull.includes(v) ? view.dull.filter((x) => x !== v) : [...view.dull, v]; keep(); render(); }
+  else if ('sync' in d) { if (synced()) localStorage.lookOwn = '1'; else delete localStorage.lookOwn; refused = false; sync(); render(); }
   else if ('stock' in d) { Object.assign(view, structuredClone(STOCK)); keep(); place(); render(); }
   else if ('newmode' in d) quick('setup', { action: 'mode', mode: { name: t`New mode`, icon: 'box', on: [], off: [] } }, async (r) => { sel = 'mode:' + (await r.text()); $('sheet').scrollTop = 0; });
   else if ('tri' in d) { const m = pc.modes.find((x) => x.id === d.m), l = (k) => [...m[k].filter((x) => x !== d.k), ...(d.tri === k ? [d.k] : [])]; saveMode(d.m, { on: l('on'), off: l('off') }); }
@@ -1001,7 +1030,7 @@ addEventListener('hashchange', () => tab());
 function themeB() { const l = document.documentElement.dataset.theme === 'light'; $('theme').innerHTML = I[l ? 'moon' : 'sun'](); $('theme').setAttribute('aria-label', l ? t`Switch to dark theme` : t`Switch to light theme`); }
 themeB();
 $('look').innerHTML = I.look();
-tab(); render(); setTimeout(() => document.body.classList.add('still'), 1200); lastW = lastP = Date.now(); loadWin(); loadPc();
+paint(''); tab(); render(); setTimeout(() => document.body.classList.add('still'), 1200); lastW = lastP = Date.now(); loadWin(); loadPc();
 </script>
 </body>
 </html>

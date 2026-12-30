@@ -82,7 +82,7 @@ The button with the sliders at the top right.
 - **Programs.** On the PC itself: add programs from the Start menu, rename and remove them.
 - **Language, theme, gauges.**
 
-Colours, blocks and gauges are kept on each device, so phone and laptop can differ. Programs and modes are the same everywhere.
+The theme, colours, blocks and gauges are the same on all your devices: change them on one, and the others follow within a few seconds. To set up one device differently, turn off **Same look on all devices** on it. The language is chosen on each device, programs and modes are the same everywhere.
 Programs can be added only on the PC itself (`http://localhost:8450`), so that a lost phone cannot be used to start something new there.
 
 ## Open it from the phone
