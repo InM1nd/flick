@@ -11,7 +11,7 @@ export const FILE = path.join(HOME, 'config.json');
 
 export const DEFAULTS = {
   port: 8450, address: '', allowedLogins: [], language: 'auto', filesDir: '', disks: ['C'], steam: '', apps: [], play: { close: [], linux: false }, work: { open: [], linux: false },
-  wake: { mac: '', broadcast: '' }, linux: { enabled: 'auto', distro: '', beforeStop: [] }, dryRun: false,
+  wake: { mac: '', broadcast: '' }, linux: { enabled: 'auto', distro: '', beforeStop: [] }, services: [], dryRun: false,
 };
 
 // Closing one of these would take down Windows, the way in, or Flick itself.
@@ -20,6 +20,7 @@ const PROTECTED = new Set(('system registry idle smss csrss wininit winlogon ser
 const VARS = ['LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'SYSTEMDRIVE'];
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const TWICE = 'In JSON every backslash is written twice: "C:\\\\Games\\\\Steam"';
+export const SERVICE_ICONS = ['box', 'server', 'database', 'film', 'tv', 'music', 'globe', 'bot', 'brain', 'case', 'game', 'home', 'cloud', 'download', 'key', 'code'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export function check(raw, env = process.env, win = process.platform === 'win32') {
@@ -102,6 +103,43 @@ export function check(raw, env = process.env, win = process.platform === 'win32'
     enabled: l.enabled === 'auto' ? 'auto' : bool(l.enabled, 'linux.enabled', 'true, false or "auto"'), distro: text(l.distro, 'linux.distro', 64, /^$|^[A-Za-z0-9][\w.-]*$/, 'must be a name from "wsl --list"'),
     beforeStop: list(l.beforeStop, 'linux.beforeStop', 10, (x, at) => text(x, at, 1000, /\S/, 'must not be empty')),
   };
+
+  // Names and paths go into a shell in Linux as quoted text. Only "command" is run as it is: it comes from this file and never from the page.
+  const sids = new Set(), lids = new Set(), group = (v, at, allowed) => (isObject(v) ? (keys(v, allowed, at + '.'), true) : (bad(at, `must be a group in { }, got ${show(v)}`), false));
+  const str = (v, at, max = 200) => (v === undefined ? '' : text(v, at, max)), command = (v, at) => text(v, at, 1000, /\S/, 'must not be empty'), title = (v, at) => text(v, at, 60, /\S/, 'must not be empty');
+  const ID = [32, /^[a-z0-9]+(-[a-z0-9]+)*$/, 'must be short and use only a-z, 0-9 and -'], once = (set, v, at) => { if (v && set.has(v)) bad(at, `"${v}" is used twice`); set.add(v); return v; };
+  const unit = (v, at, end) => text(v, at, 200, new RegExp(`^[A-Za-z0-9_][A-Za-z0-9_.@:-]*\\.${end}$`), `must be the name of a systemd user unit that ends with .${end}`);
+  const link = (v, at) => text(v, at, 500, /^https?:\/\/[^\s"'<>]+$/i, 'must be a whole address that starts with http:// or https://');
+  const folder = (v, at) => text(v, at, 400, /^(~\/|\/)[^*?]*$/, 'must be a folder in Linux, such as "~/media"');
+  c.services = list(v.services, 'services', 30, (s, at) => {
+    if (!group(s, at, ['id', 'name', 'icon', 'what', 'whenOff', 'confirm', 'restartOnly', 'compose', 'units', 'timers', 'labels', 'links', 'logins', 'backup', 'active', 'waiting'])) return;
+    const o = { id: once(sids, text(s.id, at + '.id', ...ID), at + '.id'), name: title(s.name, at + '.name'), icon: s.icon === undefined ? 'box' : SERVICE_ICONS.includes(s.icon) ? s.icon : bad(at + '.icon', `must be one of ${SERVICE_ICONS.join(', ')}`), what: str(s.what, at + '.what'), whenOff: str(s.whenOff, at + '.whenOff') };
+    for (const k of ['confirm', 'restartOnly']) o[k] = s[k] === undefined ? false : bool(s[k], `${at}.${k}`);
+    o.compose = null;
+    if (s.compose !== undefined && group(s.compose, at + '.compose', ['dir', 'project', 'last', 'grace'])) {
+      const w = at + '.compose', NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/, dir = folder(s.compose.dir, w + '.dir')?.replace(/\/+$/, ''), g = s.compose.grace ?? 10;
+      o.compose = { dir, project: text(s.compose.project ?? dir?.split('/').pop().toLowerCase().replace(/[^a-z0-9_-]/g, '') ?? 'x', w + '.project', 100, NAME, 'must be the name from "docker compose ls"'), last: s.compose.last === undefined ? '' : text(s.compose.last, w + '.last', 100, NAME, 'must be the name of a service in the compose file'), grace: Number.isInteger(g) && g >= 0 && g <= 120 ? g : bad(w + '.grace', 'must be a whole number of seconds from 0 to 120') };
+    }
+    o.units = list(s.units ?? [], at + '.units', 20, (x, w) => group(x, w, ['unit', 'name']) && { unit: unit(x.unit, w + '.unit', 'service'), name: title(x.name ?? x.unit, w + '.name') });
+    o.timers = list(s.timers ?? [], at + '.timers', 20, (x, w) => group(x, w, ['unit', 'runs', 'name']) && { unit: unit(x.unit, w + '.unit', 'timer'), runs: unit(x.runs ?? String(x.unit).replace(/\.timer$/, '.service'), w + '.runs', 'service'), name: title(x.name ?? x.unit, w + '.name') });
+    if (!s.compose && !s.units?.length && !s.timers?.length) bad(at, 'needs "compose", "units" or "timers"');
+    o.labels = {}; if (s.labels !== undefined && group(s.labels, at + '.labels', Object.keys(isObject(s.labels) ? s.labels : {}))) o.labels = Object.fromEntries(Object.entries(s.labels).map(([k, x]) => [k, title(x, `${at}.labels.${k}`)]));
+    o.links = list(s.links ?? [], at + '.links', 10, (x, w) => group(x, w, ['name', 'url']) && { name: title(x.name, w + '.name'), url: link(x.url, w + '.url') });
+    o.logins = list(s.logins ?? [], at + '.logins', 10, (x, w) => group(x, w, ['id', 'name', 'url', 'token', 'fields']) && {
+      id: once(lids, text(x.id, w + '.id', ...ID), w + '.id'), name: title(x.name, w + '.name'), url: link(x.url, w + '.url'), token: x.token === undefined ? false : bool(x.token, w + '.token'),
+      fields: list(x.fields ?? [], w + '.fields', 5, (f, z) => group(f, z, ['name', 'command']) && { name: title(f.name, z + '.name'), command: command(f.command, z + '.command') }),
+    });
+    o.backup = null;
+    if (s.backup !== undefined && group(s.backup, at + '.backup', ['files', 'unit', 'staleHours'])) {
+      const w = at + '.backup', h = s.backup.staleHours ?? 48;
+      o.backup = { files: text(s.backup.files, w + '.files', 400, /^(~\/|\/)([^*?]*\/)?[^/]+$/, 'must look like "~/backups/*.dump", with * only in the last part'), unit: s.backup.unit === undefined ? '' : unit(s.backup.unit, w + '.unit', 'service'), staleHours: Number.isInteger(h) && h > 0 && h <= 9999 ? h : bad(w + '.staleHours', 'must be a whole number of hours') };
+    }
+    o.active = null;
+    if (s.active !== undefined && group(s.active, at + '.active', ['command', 'name', 'notify'])) o.active = { command: command(s.active.command, at + '.active.command'), name: s.active.name === undefined ? null : title(s.active.name, at + '.active.name'), notify: s.active.notify === undefined ? false : bool(s.active.notify, at + '.active.notify') };
+    o.waiting = s.waiting === undefined ? '' : command(s.waiting, at + '.waiting');
+    return o;
+  });
+  if (c.services.length && c.linux.enabled === false) warnings.push('services are not shown, because linux.enabled is false.');
   if (c.address && !c.allowedLogins.length) warnings.push('allowedLogins is empty, so only this PC can open Flick. Add your Tailscale login to open it from the phone.');
   if (!c.address && c.allowedLogins.length) warnings.push('address is empty, so only this PC can open Flick.');
   return { config: errors.length ? null : c, errors, warnings };

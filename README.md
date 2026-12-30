@@ -16,6 +16,7 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 - **From phone to PC:** open a link, put text on the clipboard, send files. On Android also from the Share menu.
 - **State of the PC:** memory, processor, graphics card, drives.
 - **Linux (WSL):** if you have it, switch it off to free its memory, and on again.
+- **Services in Linux (optional):** if you run Docker Compose projects or systemd services there, list them in `config.json` and get a switch, state, logs, backups and logins for each. Without a list there is no trace of this.
 - **Wake from the phone:** Android, on home Wi-Fi.
 - **Yours to arrange:** move and hide blocks, pick colours, choose programs and what each mode does.
 
@@ -139,6 +140,7 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `linux.enabled` | `"auto"` | `"auto"`: show the switch if there is a Linux in WSL. `false`: never. `true`: like `"auto"`, and `Check.cmd` reports it if there is none |
 | `linux.distro` | `""` | Name from `wsl --list`. Empty: the default one |
 | `linux.beforeStop` | `[]` | Commands to run in Linux before it stops, such as `"~/backup.sh"`. Each has 2 minutes. One that fails is written to the log and does not keep Linux on |
+| `services` | `[]` | Your services in Linux, see [below](#services-in-linux) |
 | `dryRun` | `false` | Do nothing, only write to the log |
 
 The **Play** and **Work** buttons appear when each of them has something to do.
@@ -175,6 +177,61 @@ The **Play** and **Work** buttons appear when each of them has something to do.
 
 The picture of a program is taken from its file. To use another one, put a PNG into `data\icons\<id>.png`.
 
+### Services in Linux
+
+Only for people who run something in WSL. Nothing has to be installed there: Flick asks `docker` and `systemctl --user` through `wsl.exe`, and never starts Linux just to look.
+
+```json
+"services": [
+  {
+    "id": "films",
+    "name": "Films",
+    "icon": "film",
+    "what": "Finds films and plays them on the TV.",
+    "whenOff": "No films until you turn it on.",
+    "compose": { "dir": "~/media" },
+    "labels": { "media-player-1": "Player" },
+    "active": { "command": "ss -Htn state established '( sport = :8096 )'", "name": "a film on the TV" },
+    "logins": [
+      {
+        "id": "player", "name": "Film player", "url": "https://my-pc.example.ts.net:8443",
+        "fields": [{ "name": "Password", "command": "cat ~/media/secrets/password" }]
+      }
+    ]
+  },
+  {
+    "id": "jobs",
+    "name": "Night jobs",
+    "icon": "bot",
+    "units": [{ "unit": "mirror.service", "name": "Mirror" }],
+    "timers": [{ "unit": "news.timer", "name": "News" }],
+    "backup": { "files": "~/backups/news-*.dump", "unit": "news-backup.service", "staleHours": 36 }
+  }
+]
+```
+
+Each service needs `id`, `name` and at least one of `compose`, `units` and `timers`. The rest is optional:
+
+| Field | Meaning |
+| --- | --- |
+| `icon` | `box`, `server`, `database`, `film`, `tv`, `music`, `globe`, `bot`, `brain`, `case`, `game`, `home`, `cloud`, `download`, `key` or `code` |
+| `what`, `whenOff` | One line each: what it is for, and what stops working without it |
+| `confirm` | `true`: ask before turning it off or restarting it |
+| `restartOnly` | `true`: no switch, only a restart button |
+| `compose` | `dir`: folder with the compose file. `project`: name from `docker compose ls`, if it differs from the folder. `last`: the database service, stopped after the others with 90 seconds of time. `grace`: seconds for the others, 10 if not set |
+| `units` | systemd **user** services: `unit`, `name` |
+| `timers` | systemd **user** timers: `unit`, `name`, and `runs` if the service has another name than the timer |
+| `labels` | Better names for containers |
+| `links` | Buttons that open a page: `name`, `url` |
+| `logins` | A page with a password. Each field has a `command` that prints the value; it runs when you tap the key. With `"token": true` the page opens with the first value as `?token=` |
+| `backup` | `files`: where the copies are, `*` only in the file name. `unit`: the service that makes one, for the button. `staleHours`: when a copy counts as old, 48 if not set |
+| `active` | `command` prints something while the service is busy. Flick then asks before Linux stops, and "When everything is done" waits. `name` replaces the output. `notify`: a message when long work is over |
+| `waiting` | A command that prints a line for each question waiting for you. New ones come as a notification |
+
+- Flick stops and starts containers that exist (`docker compose stop` and `start`). Create them once with `docker compose up -d`. To have them back after Linux was off, set `restart: unless-stopped`.
+- Turning a systemd service off here also disables it, so it stays off after a restart.
+- Restart Flick after a change: `node setup.mjs restart`. A mistake in the list is shown by `Check.cmd`.
+
 ### The sleep setting
 
 Windows sends a PC that was woken over the network or by a timer back to sleep after two minutes if nobody touches it. Setup can turn this off for the current power plan, plugged in only (`powercfg`, "System unattended sleep timeout"). It asks first, remembers the old value, and uninstall puts it back.
@@ -190,6 +247,7 @@ Everyone in `allowedLogins`, everyone who holds their unlocked phone, and every 
 - replace the text on the clipboard;
 - save files of any kind to the files folder, programs too, until about 1 GB is left on the drive. Flick never opens them;
 - stop and start the Linux distribution, which runs your `beforeStop` commands;
+- stop, start and back up the services from `config.json`, read the logs of everything that runs in Linux, and see the passwords from `logins`;
 - change what **Play** closes and **Work** opens, among the programs already in `config.json`;
 - see the names of running programs, installed games, the current track, and the network address of the PC.
 

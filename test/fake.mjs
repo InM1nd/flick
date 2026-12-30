@@ -39,6 +39,34 @@ async function answer(known, m) {
   try { return { n: m.n, ok: true, ...(known[m.cmd] ? await known[m.cmd](state(), m) : {}) }; } catch (e) { return { n: m.n, ok: false, error: e.message }; }
 }
 
+// Linux as seen by services.mjs: one script on stdin with lines "r <number> <seconds> '<command>' &". What it would answer is in state.json: units, containers and any other command by its text.
+async function inside(s) {
+  let script = ''; for await (const c of process.stdin) script += c;
+  const b = (x) => Buffer.from(x ?? '').toString('base64'), rows = [];
+  if (!s.linux) note({ started: 'Linux was off and this call would have started it' });
+  for (const [, , , quoted] of script.matchAll(/^r (\d+) (\d+) '((?:[^']|'\\'')*)' &$/gm)) {
+    const c = quoted.replaceAll("'\\''", "'"), u = s.units ?? {}; let out = '', code = 0, err = '';
+    if (Object.hasOwn(s.answers ?? {}, c)) { const a = s.answers[c]; if (a === null) { code = 1; err = 'broken'; } else out = a; }
+    else if (c.startsWith('systemctl --user show')) out = Object.entries(u).filter(([n]) => c.includes(`'${n}'`)).map(([n, p]) => `Id=${n}\nActiveState=${p.active ?? 'active'}\nSubState=running\nNRestarts=${p.restarts ?? 0}\nResult=${p.result ?? 'success'}\nMemoryCurrent=${p.mem ?? '[not set]'}\nExecMainStartTimestamp=@${Math.round((p.since ?? Date.now()) / 1000)}\nNextElapseUSecRealtime=${p.next ? '@' + Math.round(p.next / 1000) : ''}`).join('\n\n');
+    else if (c.startsWith('systemctl --user list-units')) out = JSON.stringify(Object.entries(u).filter(([n, p]) => p.other).map(([n, p]) => ({ unit: n, active: p.active ?? 'active', description: p.other })));
+    else if (c.startsWith('docker ps')) { if (s.docker === false) { code = 1; err = 'Cannot connect to the Docker daemon'; } else out = Object.entries(s.containers ?? {}).map(([n, p]) => JSON.stringify({ Names: n, State: p.off ? 'exited' : 'running', Status: p.status ?? 'Up 2 hours', Labels: p.project ? `x=y,com.docker.compose.project=${p.project},z=1` : '' })).join('\n'); }
+    else if (c.startsWith('docker stats')) out = Object.entries(s.containers ?? {}).filter(([, p]) => !p.off).map(([n, p]) => JSON.stringify({ Name: n, MemUsage: `${p.mem ?? 100}MiB / 8GiB` })).join('\n');
+    else if (c.startsWith('cat /proc/uptime')) out = `${s.uptime ?? 9000}.5 1\ncpu ${Date.now() % 1e7} 0 0 ${(Date.now() % 1e7) * 9} 0 0 0`;
+    else if (c.startsWith('find ')) out = (s.backups ?? []).map((x) => x.join(' ')).join('\n');
+    else if (c.startsWith('journalctl') || c.startsWith('docker logs')) out = s.journal ?? 'Started x\nError: no disk\n';
+    else if (c.startsWith('systemctl --user is-active')) out = 'inactive';
+    else {
+      note({ linux: c }); if (s.stuckLinux) { code = 1; err = 'it said no'; }
+      else await change((x) => {
+        for (const n of Object.keys(x.units ?? {})) if (c.includes(`'${n}'`) && /disable|enable/.test(c)) x.units[n].active = c.includes('disable') ? 'inactive' : 'active';
+        for (const p of Object.values(x.containers ?? {})) if (/docker compose st(art|op)/.test(c)) p.off = c.includes('docker compose stop');
+      });
+    }
+    rows.push(`${code} ${b(out)} ${b(err)}`);
+  }
+  print(rows.join('\n') + '\n');
+}
+
 const programs = {
   'powershell.exe': async () => {
     const f = args.includes('-File') ? path.basename(args[args.indexOf('-File') + 1]) : null;
@@ -52,6 +80,7 @@ const programs = {
     const s = state();
     if (args.includes('--running')) { const on = [...(s.linux ? ['Ubuntu'] : []), ...(s.others ?? [])]; return on.length ? print(on.join('\r\n') + '\r\n') : fail('There are no running distributions.'); }
     if (args.includes('--list')) return s.distros ? print(s.distros.join('\r\n') + '\r\n') : fail('WSL is not installed.');
+    if (args.at(-1) === 'exec /bin/sh -s') return inside(s);
     note({ wsl: args });
     if (args.at(-1).includes('systemctl poweroff') || args[0] === '--terminate') { if (!s.stuck) await change((x) => { x.linux = false; }); } else if (args.at(-1) === '/bin/true') await change((x) => { x.linux = true; });
   },

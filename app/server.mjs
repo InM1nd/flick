@@ -10,6 +10,7 @@ import { change, check, DATA, DEFAULTS, load } from './config.mjs';
 import { language, translate } from './i18n.mjs';
 import { cover, cpu, createHelper, disks, games, minutesSince, nightOf } from './pc.mjs';
 import { createPush } from './push.mjs';
+import { createServices, createWatch } from './services.mjs';
 import { PART, receive } from './upload.mjs';
 import { background, commandLine, must, once, POWERCFG, PS, run, SHUTDOWN, splitLine, WSL } from './win.mjs';
 
@@ -127,16 +128,37 @@ const linuxUp = async () => LINUX.enabled && (await runningDistros()).includes(L
 const linuxSeen = cached(linuxUp, 10_000);
 lookLinux();
 async function until(cond, ms) { for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) if (await cond()) return true; return false; }
+
+// Services in Linux, only with a "services" list in config.json. Looking must never start Linux: any wsl.exe with -d does. So every call asks first whether it runs, and none begins while Linux is switching.
+const calls = new Set();
+async function inLinux(script, timeout) {
+  const call = (async () => {
+    if (busy.has('linux')) throw new Error('Linux is switching');
+    if (!(await linuxUp())) throw new Error('Linux is off');
+    if (busy.has('linux')) throw new Error('Linux is switching');
+    const r = await run(WSL, ['-d', LINUX.distro, '--exec', '/bin/sh', '-lc', 'exec /bin/sh -s'], timeout, { input: script });
+    if (r.error === 'timeout') throw new Error('Linux did not answer in time');
+    return r.stdout;
+  })();
+  calls.add(call); try { return await call; } finally { calls.delete(call); }
+}
+const services = CFG.services.length ? createServices({ list: CFG.services, inLinux, file: path.join(DATA, 'services.json'), log, dry: DRY, sleep }) : null;
+async function servicesView() {
+  if (!services || !LINUX.enabled) return null;
+  const b = busy.get('linux') ?? null, up = async () => linuxSeen(); // an answer or a promise
+  return services.view(b ? false : await up().catch(() => false), b);
+}
 async function linuxAction(action) {
   if (DRY) { log(`dry: linux ${action}`); return sleep(3000); }
   const D = LINUX.distro;
   if (action === 'off') {
+    if (services) { await Promise.allSettled([...calls]); services.save(); }
     for (const c of LINUX.beforeStop) { // as the normal Linux user; a command that fails is reported in the log and does not keep Linux on
       const r = await wsl(['-d', D, '--exec', '/bin/sh', '-lc', c], 120_000);
       log(`before stop: ${r.ok ? 'ok' : r.error === 'timeout' ? 'no answer in 2 minutes' : `failed, ${(r.stderr.trim() || r.error).slice(0, 300)}`}: ${c.slice(0, 80)}`);
     }
     const r = await wsl(['-d', D, '-u', 'root', '--exec', '/bin/sh', '-c', '[ -d /run/systemd/system ] || exit 3; systemctl poweroff'], 60_000);
-    const clean = r.code !== 3 && (await until(async () => !(await linuxUp()), 90_000));
+    const clean = r.code !== 3 && (await until(async () => !(await linuxUp()), 150_000));
     if (!clean) { log('linux: ending the distribution'); await wsl(['--terminate', D], 60_000); }
     if (await linuxUp()) throw new Error('Linux did not turn off: ' + (r.stderr.trim() || r.error || 'reason unknown').slice(0, 300));
     // The empty virtual machine keeps its memory for a while. Other distributions, Docker Desktop among them, live in the same one and are left alone.
@@ -158,10 +180,17 @@ async function linuxView() {
 }
 
 // ---------- actions ----------
-async function act({ id, action }) {
+async function act({ id, action, force }) {
+  if (typeof id === 'string' && id.startsWith('svc:') && services && LINUX.enabled) return services.act(id.slice(4), action);
   const app = typeof id === 'string' && id.startsWith('win:') ? appById.get(id.slice(4)) : null;
   if (!(app || (id === 'linux' && LINUX.enabled)) || !['on', 'off'].includes(action)) return [400, 'No such action'];
   if (busy.has(id)) return [409, 'Wait, the previous action is still running'];
+  if (id === 'linux' && action === 'off' && services && (await linuxUp().catch(() => false))) { // the page may be out of date, so this is checked here, right before the switch
+    if (services.busy()) return [409, 'Wait, an action in Linux is still running'];
+    const r = force === true ? [] : await services.running();
+    if (r.length) return [409, `Running now: ${r.join(', ')}. Tap again to continue anyway.`];
+    if (busy.has(id)) return [409, 'Wait, the previous action is still running'];
+  }
   busy.set(id, { action, since: Date.now() }); // taken before any await, so two clicks cannot both pass
   errors.delete(id);
   log(`action ${id} ${action}`);
@@ -180,8 +209,9 @@ const SOON = { sleep: 'The PC goes to sleep in a minute', off: 'The PC turns off
 const steamGame = async () => { const { game } = await helper('state'); return game ? (await Promise.resolve().then(library).catch(() => [])).find((g) => Number(g.id) === game)?.name ?? 'a Steam game' : null; };
 // What would be cut short right now. Anything that could not be checked counts as running.
 async function running() {
-  const game = await steamGame().catch(() => 'maybe a game (could not check)');
-  return [...(incoming ? ['a file from the phone'] : []), ...(game ? [`game ${game}`] : [])];
+  const inside = async () => (services && (await linuxUp().catch(() => true)) ? services.running() : []);
+  const [game, linux] = await Promise.all([steamGame().catch(() => 'maybe a game (could not check)'), inside()]);
+  return [...(incoming ? ['a file from the phone'] : []), ...(game ? [`game ${game}`] : []), ...linux];
 }
 // The schedule asks more: nobody may be at the PC either.
 async function occupied() {
@@ -225,7 +255,7 @@ async function runPlan(p) {
   if (p.action !== 'sleep' && linuxOn) {
     p.stage = 'linux';
     while (busy.has('linux')) await sleep(500);
-    const [code, text] = await act({ id: 'linux', action: 'off' });
+    const [code, text] = await act({ id: 'linux', action: 'off', force: true });
     if (code !== 202) throw new Error(text);
     while (busy.has('linux')) await sleep(500);
     if (errors.has('linux')) throw new Error(errors.get('linux'));
@@ -311,6 +341,16 @@ setInterval(() => schedTick().catch((e) => log('schedule: ' + e.message)), T.tic
 
 // ---------- the PC tab ----------
 const push = createPush(path.join(DATA, 'push.json'), log, DRY);
+if (services) {
+  const TOLD = path.join(DATA, 'told.json'); let told = []; try { told = JSON.parse(readFileSync(TOLD, 'utf8')); } catch { /* nothing reported yet */ }
+  const watch = createWatch(CFG.services, new Set(told), (ids) => { try { writeFileSync(TOLD, JSON.stringify(ids)); } catch (e) { log('told: ' + e.message); } });
+  setInterval(async () => {
+    if (!push.count() || services.busy()) return;
+    const o = busy.has('linux') ? null : await services.fresh().catch(() => null); // no answer: Linux is off or starting, both normal
+    if (!o) return watch.reset();
+    for (const m of watch.step(o)) await push.tell(...m);
+  }, MIN).unref();
+}
 const media = { 'Spotify.exe': 'Spotify', MSEdge: 'Edge', Chrome: 'Chrome' };
 const READY = path.join(DATA, 'wake-ready'); // the file exists once the phone is set up to wake this PC
 let known = null; // a slow player must not make the page think that the PC is off
@@ -320,14 +360,14 @@ async function pcView(here) {
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, modes: (PLAY.close.length || (LINUX.enabled && PLAY.linux)) && (WORK.open.length || (LINUX.enabled && WORK.linux)) ? { play: PLAY.close, work: WORK.open } : null, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`, uses: { play: PLAY.close, work: WORK.open },
+    linux, services: !!services && !!linux, modes: (PLAY.close.length || (LINUX.enabled && PLAY.linux)) && (WORK.open.length || (LINUX.enabled && WORK.linux)) ? { play: PLAY.close, work: WORK.open } : null, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, local: `http://localhost:${PORT}`, uses: { play: PLAY.close, work: WORK.open },
   };
 }
-async function modeAct({ action }) {
+async function modeAct({ action, force }) {
   if (!['play', 'work'].includes(action)) return [400, 'No such action'];
   if (plan && !loose()) return [409, 'The PC is just turning off'];
   const on = action === 'work';
-  if (LINUX.enabled && (on ? WORK : PLAY).linux && (await linuxUp().catch(() => null)) !== on) { const r = await act({ id: 'linux', action: on ? 'on' : 'off' }); if (r[0] !== 202) return r; }
+  if (LINUX.enabled && (on ? WORK : PLAY).linux && (await linuxUp().catch(() => null)) !== on) { const r = await act({ id: 'linux', action: on ? 'on' : 'off', force }); if (r[0] !== 202) return r; }
   const game = on || !PLAY.close.some((id) => appById.get(id).keepDuringGame) ? null : await steamGame().catch(() => 'unknown');
   for (const id of on ? WORK.open : PLAY.close.filter((x) => !(game && appById.get(x).keepDuringGame))) await act({ id: 'win:' + id, action: on ? 'on' : 'off' });
   return [202, 'ok'];
@@ -384,6 +424,8 @@ const quick = {
   },
   async media({ action }) { if (!['toggle', 'next', 'prev'].includes(action)) return [400, 'No such action']; await helper('media', { value: action }); return [200, 'ok']; },
   async game({ action }) { const g = (await library()).find((x) => x.id === action); if (!g) return [400, 'No such game']; log('game ' + g.id); await helper('open', { url: `steam://rungameid/${g.id}` }); return [200, 'ok']; },
+  // Only through Tailscale, where the login of the person is known. On the PC itself any program could ask.
+  async login({ action }, here) { return !services || !LINUX.enabled ? [404, 'No such service'] : here ? [403, 'Logins are shown only at the Tailscale address of Flick'] : services.login(action); },
   async link({ url }) {
     let u; try { u = new URL(url); } catch { return [400, "That doesn't look like a link"]; }
     if (!['http:', 'https:'].includes(u.protocol)) return [400, 'Only http and https links can be opened'];
@@ -496,6 +538,8 @@ const server = http.createServer({ maxHeaderSize: 512 * 1024, requestTimeout: 0 
     if (p === '/api/pc') return json(res, await pcView(isHere(req.headers)));
     if (p === '/api/push-key') return send(res, 200, push.pub);
     if (p === '/api/windows') return json(res, await windowsView());
+    if (p === '/api/services') return json(res, await servicesView());
+    if (p === '/api/log') return services ? send(res, ...(await services.logs(u.searchParams.get('kind'), u.searchParams.get('name')).catch((e) => [409, e.message]))) : send(res, 404, 'not found');
     if (p === '/healthz') return send(res, 200, 'flick');
     send(res, 404, 'not found');
   } catch (e) {

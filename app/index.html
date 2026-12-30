@@ -28,7 +28,7 @@ body{
   --on:light-dark(#1f9a55,#2fb368);--off:light-dark(#cbd3ce,#414a45);
   --good:light-dark(#18793f,#5fce8c);--warn:light-dark(#8f5600,#efb457);--bad:light-dark(#bd2f1c,#ff8f7c);
   --m1:light-dark(#e2703a,#ee8450);--m2:light-dark(#3a7bd5,#5a97ea);--m3:light-dark(#9aa3af,#707985);--m4:light-dark(#8a63c9,#a583e0);
-  --big:Unbounded,Golos,system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;--big:Unbounded,Golos,system-ui,sans-serif;
 }
 body[data-mode=play]{--h:var(--hp,250)}
 *{box-sizing:border-box;min-width:0}
@@ -189,6 +189,11 @@ img.ic{background:none;border-radius:0;width:30px;height:30px;margin:0 4px;objec
 
 .ib{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--soft)}
 @media (hover:hover){.ib:not(#md-toggle):hover{background:var(--fill);color:var(--ink)}}
+.ib[aria-expanded=true]{color:var(--ink);background:var(--fill)}
+.creds{margin:0 12px 12px;padding:4px 4px 4px 14px;background:var(--bg);border-radius:14px}
+.creds div{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center}
+.creds dt{color:var(--soft);font-size:13px}
+.creds dd.v{font:14px/1.4 var(--mono);overflow-wrap:anywhere;user-select:all;padding:6px 0}
 .err{color:var(--bad);font-size:14px;padding:0 16px 14px;overflow-wrap:anywhere;white-space:pre-wrap}
 
 .games{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:16px}
@@ -209,7 +214,14 @@ dialog::backdrop{background:#0008;transition:opacity .22s}
 .sh h2{flex:1;font-size:18px;font-weight:600;letter-spacing:-.02em}
 .what{padding:0 20px 4px;color:var(--soft)}
 .now{padding:0 20px 4px;font-weight:500}
-.now.on{color:var(--good)}.now.wait{color:var(--warn)}
+.now.on{color:var(--good)}.now.wait,.now.partial{color:var(--warn)}.now.bad{color:var(--bad)}.now.off{color:var(--soft)}
+.part{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 16px 6px 20px}
+@media (hover:hover){.part:hover{background:var(--hover)}}
+.part:focus-visible{outline-offset:-3px}
+.part span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.duo{display:flex;align-items:center;gap:12px;padding:4px 20px}
+.duo span{flex:1}.duo .btn{min-height:46px}
+.why{padding:0 20px 8px 40px;color:var(--bad);font-size:13px;overflow-wrap:anywhere}
 #sheet h3{font-size:13px;font-weight:500;color:var(--soft);padding:20px 20px 4px}
 .acts{display:grid;gap:8px;padding:20px 20px 0}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border-radius:16px;background:var(--fill);font-weight:500;transition:scale .15s}
@@ -224,6 +236,9 @@ dialog::backdrop{background:#0008;transition:opacity .22s}
 #ask h2{font-size:18px;font-weight:600;letter-spacing:-.02em;margin-bottom:10px}
 #ask p{color:var(--soft);margin-bottom:20px;white-space:pre-line}
 #ask form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#log{border-radius:22px;width:min(1000px,calc(100vw - 48px));height:min(720px,calc(100dvh - 48px));max-width:none;max-height:none}
+#log[open]{display:flex;flex-direction:column}
+#log pre{flex:1;margin:0;padding:14px 20px;overflow:auto;overscroll-behavior:contain;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg)}
 nav{display:none}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:6px 20px 0;padding:4px;border-radius:16px;background:var(--bg)}
 .seg button{min-height:44px;border-radius:12px;text-align:center;font-weight:500;font-size:14px;color:var(--soft)}.seg button[aria-checked=true]{background:var(--fill);color:var(--ink)}
@@ -275,14 +290,17 @@ body.still .stack>*,body.still #programs>div{animation:none}
       <div class="card" id="extra"></div>
     </div></section>
     <section id="programs" aria-labelledby="t2">
+      <div id="servicesW" hidden><div class="hd"><h2 data-t>Services</h2></div><div class="card" id="services"></div></div>
       <div id="appsW"><div class="hd"><h2 id="t2" data-t>Windows apps</h2><span id="autoW"></span></div><div id="apps"></div></div>
       <div id="gamesW" hidden><div class="hd"><h2 data-t>Steam games</h2><span id="gamesN"></span></div><div class="card" id="games"></div></div>
+      <div id="loginsW" hidden><div class="hd"><h2 data-t>Logins</h2></div><div class="card" id="logins"></div></div>
     </section>
   </main>
   <p class="note" id="none" style="text-align:center" data-t hidden>Everything is hidden. Tap the sliders at the top to bring blocks back.</p>
 </div>
 <nav data-aria="Sections" hidden><a href="#pc"></a><a href="#programs"></a></nav>
 <dialog id="sheet" aria-labelledby="shT"></dialog>
+<dialog id="log" aria-labelledby="logT"><div class="sh"><h2 id="logT"></h2><button class="ib" id="logR" data-aria="Refresh"></button><button class="ib" id="logC" data-aria="Close"></button></div><pre id="logB" tabindex="0"></pre></dialog>
 <dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><form method="dialog"><button class="btn" value="" data-t>Cancel</button><button class="btn dark" value="ok" id="askOk"></button></form></dialog>
 <script type="module">
 import { LANGUAGES, language, text, TEXTS, translate } from '/i18n.mjs';
@@ -321,6 +339,23 @@ const I = Object.fromEntries(Object.entries({
   look: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>', up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 18-6-6 6-6"/>', plus: '<path d="M5 12h14M12 5v14"/>',
   grip: '<path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/>',
   check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', out: '<path d="M7 7h10v10M7 17 17 7"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  // pictures of the services, the names are SERVICE_ICONS in config.mjs; "case" is above, "game" is pad
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  film: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  tv: '<rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+  brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  layers: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
   redo: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
 }).map(([k, v]) => [k, (cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${v}</svg>`]));
 const $ = (id) => document.getElementById(id);
@@ -332,7 +367,7 @@ const when = (ms) => {
   const d = new Date(ms), at = d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }), day = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
   return day === 0 ? t`today at ${at}` : day === 1 ? t`tomorrow at ${at}` : day === -1 ? t`yesterday at ${at}` : t`${d.toLocaleDateString(LOC, { day: 'numeric', month: 'short' })} at ${at}`;
 };
-const DOING = { on: t('Turning on'), off: t('Turning off') };
+const DOING = { on: t('Turning on'), off: t('Turning off'), restart: t('Restarting'), backup: t('Backing up') };
 
 const PHONE = matchMedia('(max-width:760px)');
 let win = null, winErr = null, offline = false, sel = null, order = null;
@@ -342,14 +377,87 @@ const doing = (b) => t`${DOING[b.action]}… ${secs(b)} s`;
 const busyOf = (id, b) => b || sent.get(id) || null;
 // While busy the switch already shows where it is going; it returns if the action fails.
 const lin = () => pc?.linux; // null: not turned on in config.json
-const toggle = (id, on, b, name) => { const c = b ? b.action !== 'off' : on; return `<button class="tg" role="switch" id="sw-${id}" aria-checked="${c}" aria-busy="${!!b}" aria-label="${esc(name)}" data-act="${on ? 'off' : 'on'}" data-id="${id}"${b || offline ? ' disabled' : ''}><i></i></button>`; };
+const blocked = (id) => offline || (id.startsWith('svc:') && !svc?.live);
+const toggle = (id, on, b, name, pre = '') => { const c = b ? b.action !== 'off' : on; return `<button class="tg" role="switch" id="${pre}sw-${id}" aria-checked="${c}" aria-busy="${!!b}" aria-label="${esc(name)}" data-act="${on ? 'off' : 'on'}" data-id="${id}"${b || blocked(id) ? ' disabled' : ''}><i></i></button>`; };
 const alert = (e, style = '') => (e ? `<p class="err" role="alert"${style && ` style="${style}"`}>${esc(tr(e))}</p>` : '');
 const x = () => `<button class="ib" id="shX" data-close aria-label="${t`Close`}">${I.x()}</button>`;
 
 function linuxRow() {
   const l = lin(), b = busyOf('linux', l.busy);
-  return `<div class="row${l.on || b ? '' : ' asleep'}"><div class="main"><span class="ic" style="--t:#e2703a">${I.linux()}</span><span class="txt"><span class="nm">Linux</span><span class="sub${b ? ' wait' : ''}">${b ? doing(b) : l.on ? t`Running` : t`Off, memory is free`}</span></span></div>${toggle('linux', l.on, b, 'Linux')}</div>${alert(fail.get('linux') || l.error)}`;
+  return `<div class="row${l.on || b ? '' : ' asleep'}"><div class="main"><span class="ic" style="--t:#e2703a">${I.linux()}</span><span class="txt"><span class="nm">Linux</span><span class="sub${b ? ' wait' : ''}">${b ? doing(b) : !l.on ? t`Off, memory is free` : svc?.live && svc.cpu != null ? t`Running, processor ${svc.cpu}%` : t`Running`}</span></span></div>${toggle('linux', l.on, b, 'Linux')}</div>${alert(fail.get('linux') || l.error)}`;
 }
+
+// ---------- services: only with a "services" list in config.json ----------
+let svc = null, copied = null, logFor = null; const creds = new Map();
+const TINT = { box: '#7d8791', server: '#5b7cfa', database: '#3ea37a', film: '#e0556b', tv: '#2f9cc4', music: '#c25bd6', globe: '#4a90d9', bot: '#8a6cf0', brain: '#d66ba0', case: '#c98a2b', game: '#4cae5e', home: '#d98e4a', cloud: '#5aa9e6', download: '#4c9f9f', key: '#b59a3a', code: '#6f7fd6' };
+const tile = (i) => `<span class="ic" style="--t:${TINT[i] ?? '#7d8791'}">${I[i === 'game' ? 'pad' : i]()}</span>`;
+const WORD = { on: t('Running'), off: t('Off'), wait: t('Starting'), partial: t('Only partly on'), bad: t('Broken') };
+const key = (g, more = '') => `svc:${g.id}${more}`, svcOf = (id) => svc?.groups.find((g) => key(g) === id);
+const failedJobs = (g) => g.parts.filter((p) => p.failed && p.state !== 'off');
+const errOf = (g) => fail.get(key(g)) || g.error;
+const stale = (b) => b?.at != null && Date.now() - b.at > b.old * 36e5;
+const ill = (g) => ['bad', 'partial'].includes(g.state) || !!errOf(g) || failedJobs(g).length > 0;
+function subOf(g) {
+  const b = busyOf(key(g), g.busy), f = failedJobs(g), names = (l) => l.map((p) => p.label).join(', ');
+  if (b) return ['wait', doing(b)];
+  if (errOf(g)) return ['bad', t`Did not work, open the details`];
+  if (g.state === 'bad') return ['bad', t`Broken: ${names(g.parts.filter((p) => p.state === 'bad'))}`];
+  if (g.state !== 'on') return [g.state === 'off' ? '' : 'wait', WORD[g.state]];
+  if (f.length) return ['bad', t`Failed: ${names(f)}`];
+  if (stale(g.backup)) return ['bad', t`Old backup: ${when(g.backup.at)}`];
+  if (g.backup?.at) return ['', t`Backup ${when(g.backup.at)}`];
+  const next = g.parts.filter((p) => p.kind === 'timer' && p.next).sort((a, c) => a.next - c.next)[0];
+  return ['', next ? `${next.label} ${when(next.next)}` : WORD.on];
+}
+function serviceRow(g) {
+  const id = key(g), b = busyOf(id, g.busy), on = g.state !== 'off', [cls, sub] = subOf(g);
+  return `<div class="row${on || b ? '' : ' asleep'}"><button class="main" id="g-${g.id}" data-sheet="${id}" aria-haspopup="dialog">${tile(g.icon)}<span class="txt"><span class="nm">${esc(g.name)}</span><span class="sub ${cls}">${esc(sub)}</span></span>${I.right('go')}</button>${g.restartOnly ? '' : toggle(id, on, b, g.name)}</div>`;
+}
+const servicesCard = () => svc.groups.map(serviceRow).join('') + (svc.other.length ? `<div class="row"><button class="main" id="g-other" data-sheet="other" aria-haspopup="dialog">${tile('layers')}<span class="txt"><span class="nm">${t`Everything else in Linux`}</span><span class="sub">${t`Without a switch: ${svc.other.length}`}</span></span>${I.right('go')}</button></div>` : '') + (lin()?.on ? alert(svc.error) : '');
+// The PC itself gets no passwords, see login in server.mjs, so there the row is a plain link.
+function loginRow(g, a, pre = '') {
+  const c = creds.get(a.id), name = esc(a.name), out = g.state === 'off', far = pc && !pc.here, inner = `${tile(g.icon)}<span class="txt nm">${name}</span>${out ? `<span class="mb">${t`off`}</span>` : I.out('go')}`;
+  return `<div class="row${out ? ' asleep' : ''}">${a.token && far ? `<button class="main" id="${pre}op-${a.id}" data-open="${a.id}">${inner}</button>` : `<a class="main" id="${pre}op-${a.id}" href="${esc(a.url)}" target="_blank" rel="noopener">${inner}</a>`}${far && a.secret ? `<button class="ib" id="${pre}cr-${a.id}" data-cred="${a.id}" aria-expanded="${!!c}" aria-label="${a.token ? t`Token: ${name}` : t`Password: ${name}`}"${blocked(key(g)) ? ' disabled' : ''}>${I.key()}</button>` : ''}</div>${c ? `<dl class="creds">${c.map(([k, v], i) => `<div><dt>${esc(k)}</dt><dd class="v">${esc(v)}</dd><dd><button class="ib" id="${pre}cp-${a.id}-${i}" data-copy="${a.id}" data-i="${i}" aria-label="${t`Copy: ${esc(k)}`}">${I[copied === a.id + i ? 'check' : 'copy']()}</button></dd></div>`).join('')}</dl>` : ''}${alert(fail.get('login:' + a.id))}`;
+}
+function part(p) {
+  let st = p.state, txt = p.mem ? size(p.mem) : st === 'on' ? '' : WORD[st];
+  if (p.kind === 'timer') { if (p.running) txt = t`in progress`; else if (p.failed) { st = 'bad'; txt = t`failed`; } else if (st === 'on') txt = p.next ? when(p.next) : ''; }
+  const label = esc(p.label), inner = `<span class="dot ${st}"></span><span>${label}</span><span class="mb">${txt}</span>`;
+  return `<li>${svc.live ? `<button class="part" id="log-${esc(p.name)}" data-log="${esc(p.name)}" data-kind="${p.kind === 'container' ? 'container' : 'unit'}" data-title="${label}" aria-label="${t`${label}, ${WORD[st]}, open the log`}">${inner}${I.right('go')}</button>` : `<div class="part">${inner}</div>`}${p.why && st === 'bad' ? `<p class="why">${esc(tr(p.why))}</p>` : ''}</li>`;
+}
+function serviceSheet(id) {
+  if (id === 'other') return `<div class="sh">${tile('layers')}<h2 id="shT">${t`Everything else in Linux`}</h2>${x()}</div><p class="what">${t`Runs in Linux, but is not in config.json.`}</p><ul style="padding:8px 0 24px;list-style:none">${(svc?.other ?? []).map(part).join('')}</ul>`;
+  const g = svcOf(id); if (!g) return `<div class="sh"><h2 id="shT"></h2>${x()}</div>`;
+  const b = busyOf(id, g.busy), on = g.state !== 'off', B = g.backup, bb = B && busyOf(id + '/backup', B.busy), no = b || bb || blocked(id) ? ' disabled' : '', pad = 'padding:8px 20px';
+  return `<div class="sh${on || b ? '' : ' asleep'}">${tile(g.icon)}<h2 id="shT">${esc(g.name)}</h2>${g.restartOnly ? '' : toggle(id, on, b, g.name, 's-')}${x()}</div>
+    <p class="now ${b ? 'wait' : g.state}">${b ? doing(b) : WORD[g.state] + (g.mem && on ? `, ${size(g.mem)}` : '')}</p><p class="what">${esc(on ? g.what : g.whenOff || g.what)}</p>
+    ${alert(errOf(g), pad)}
+    ${g.logins.length && on ? `<h3>${t`Open`}</h3><div style="padding:0 4px">${g.logins.map((a) => loginRow(g, a, 's-')).join('')}</div>` : ''}
+    ${B ? `<h3>${t`Backup`}</h3><div class="duo"><span>${B.at ? `${esc(when(B.at))}<br><span class="mb${stale(B) ? ' wait' : ''}">${t`${size(B.bytes)}, copies: ${B.count}`}</span>` : t`No copies yet`}</span>${B.run ? `<button class="btn" id="bk" data-act="backup" data-id="${id}"${no || (on ? '' : ' disabled')}>${bb ? doing(bb) : t`Back up now`}</button>` : ''}</div>${alert(fail.get(id + '/backup') || B.error, pad)}` : ''}
+    ${on && (g.links.length || g.canRestart) ? `<div class="acts">${g.links.map((l) => `<a class="btn dark" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}${I.out()}</a>`).join('')}${g.canRestart ? `<button class="btn" id="re-${g.id}" data-act="restart" data-id="${id}"${no}>${I.redo()}${t`Restart it`}</button>` : ''}</div>` : ''}
+    <h3>${t`What's inside`}</h3><ul style="padding-bottom:24px;list-style:none">${g.parts.map(part).join('')}</ul>`;
+}
+async function toggleCreds(id) {
+  fail.delete('login:' + id); if (creds.delete(id)) return render();
+  try { const f = await readLogin(id); creds.set(id, f); setTimeout(() => { if (creds.get(id) === f) { creds.delete(id); render(); } }, 60000); } catch (e) { fail.set('login:' + id, e.message); }
+  render();
+}
+const readLogin = async (id) => (await post('/api/action', { id: 'login', action: id })).json();
+async function openWithToken(id) {
+  const w = window.open('about:blank', '_blank'); // before the await, or the popup blocker stops it
+  fail.delete('login:' + id);
+  try { const [[, value]] = await readLogin(id), u = new URL(svc.groups.flatMap((g) => g.logins).find((a) => a.id === id).url); u.searchParams.set('token', value); w.opener = null; w.location = u.href; } catch (e) { w?.close(); fail.set('login:' + id, e.message); }
+  render();
+}
+async function copy(id, i) {
+  try { await navigator.clipboard.writeText(creds.get(id)[i][1]); copied = id + i; render(); setTimeout(() => { copied = null; render(); }, 1500); } catch { fail.set('login:' + id, t`The browser did not allow copying. Select the text by hand.`); render(); }
+}
+async function loadLog() {
+  $('logB').textContent = t`Loading…`;
+  try { const r = await fetch(`/api/log?kind=${logFor.kind}&name=${encodeURIComponent(logFor.name)}`, { cache: 'no-store' }); $('logB').textContent = tr(await r.text()); } catch { $('logB').textContent = t`Can't reach the PC`; }
+  $('logB').scrollTop = 1e9;
+}
+
 function app(a) { // the whole tile is the switch: lit means open
   const id = 'win:' + a.id, b = busyOf(id, a.busy), c = b ? b.action !== 'off' : a.on;
   return `<button class="ap" role="switch" id="sw-${id}" aria-checked="${c}" aria-busy="${!!b}" aria-label="${esc(a.name)}" data-act="${a.on ? 'off' : 'on'}" data-id="${id}"${b || offline ? ' disabled' : ''}><img src="/icons/app/${a.id}" alt="" width="30" height="30"><span class="mb">${!b && a.on ? size(a.mem) : ''}</span><span class="nm">${esc(a.name)}</span></button>`;
@@ -368,8 +476,8 @@ function details(m) {
 }
 
 // ---------- the look: kept on this device, so a phone and a computer can differ ----------
-const BLOCKS = { modes: ['modes', t`Play and Work`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`] };
-const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['apps', 'games'], hide: [], dull: [], hue: 158, play: 250 };
+const BLOCKS = { modes: ['modes', t`Play and Work`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
+const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['services', 'apps', 'games', 'logins'], hide: [], dull: [], hue: 158, play: 250 };
 const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`]];
 const view = (() => { // a newer Flick may know more blocks than the saved look
   let v; try { v = JSON.parse(localStorage.look); } catch { /* never changed */ }
@@ -414,7 +522,7 @@ let pc = null, note = null, games = false, dragging = false, pushOn = null, waki
 const ANDROID = /Android/i.test(navigator.userAgent), WAKE_ID = '3e495c6a-8cc5-437a-9c44-6829eb8f4d18';
 const VERB = { sleep: t('Sleep'), off: t('Turn off'), restart: t('Restart') };
 const loose = () => { const p = pc?.plan; return !!p && (p.stage === 'timer' || (p.stage === 'wait' && p.when === 'idle')); }; // only waiting: nothing is blocked yet
-const openNow = () => [...(pc?.game ? [t`game ${win?.games?.find((g) => g.id === pc.game)?.name ?? 'Steam'}`] : [])];
+const openNow = () => [...(pc?.game ? [t`game ${win?.games?.find((g) => g.id === pc.game)?.name ?? 'Steam'}`] : []), ...(svc?.live ? svc.active.map(tr) : [])];
 const ring = (part, text, color = '--ink', px = 60) => `<span class="ring" style="--s:${px}px;--c:var(${color})"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5"/><circle cx="20" cy="20" r="17.5" pathLength="100" stroke-dasharray="${Math.max(0, Math.min(1, part)) * 100} 100"${part > 0.01 ? '' : ' stroke="none"'}/></svg>${text}</span>`;
 // Where the big switch stands. While Linux is on its way the thumb already shows the target.
 function mode() {
@@ -474,6 +582,7 @@ const addB = () => `${ANDROID ? '' : `<p class="what" style="padding:0">${t`Open
 let found = null, find = '';
 async function listPrograms() { found = null; find = ''; await quick('setup', { action: 'list' }, async (r) => { found = await r.json(); }); }
 function pcSheet(id) {
+  if (id === 'other' || id.startsWith('svc:')) return serviceSheet(id);
   const head = (s) => `<div class="sh"><h2 id="shT">${s}</h2>${x()}</div>`;
   const sub = (s, to) => `<div class="sh"><button class="ib" id="shB" data-to="${to}" aria-label="${t`Back`}" style="margin-left:-10px">${I.left()}</button><h2 id="shT">${s}</h2>${x()}</div>`;
   const sw = (key, name, small, on, data, off) => `<div class="row"><div class="main" style="min-height:58px"><span class="txt"><span class="nm">${name}</span>${small ? `<span class="sub full">${small}</span>` : ''}</span></div><button class="tg" role="switch" id="s-${key}" aria-checked="${on}" aria-label="${name}" ${data}${off || offline ? ' disabled' : ''}><i></i></button></div>`;
@@ -527,7 +636,7 @@ function pcSheet(id) {
   const k = id.slice(3), act = openNow();
   const [title, text, now, anyway] = { sleep: [t`Put the PC to sleep?`, t`Open apps stay as they are. Wakes up in a few seconds.`, t`Sleep now`, t`Sleep anyway`], off: [t`Turn off the PC?`, (lin()?.on ? t`Linux closes, and everything running in it stops.` + ' ' : '') + t`Your open apps and tabs come back when you turn the PC on.`, t`Turn off now`, t`Turn off anyway`], restart: [t`Restart the PC?`, t`All apps will close, and unsaved work may block the restart. Flick comes back once Windows has signed in to your account. If Windows doesn't do that by itself, you have to sign in at the PC.`, t`Restart now`, t`Restart anyway`] }[k];
   return `${head(title)}<p class="what">${text}</p>${act.length ? `<h3>${t`Running now`}</h3><p class="now wait">${esc(act.join(', '))}</p>` : ''}
-    <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="pcNow" data-pc="${k}" data-when="now">${act.length ? anyway : now}</button>${k !== 'restart' ? `<button class="btn" id="pcIdle" data-pc="${k}" data-when="idle">${t`When everything is done`}</button><p class="note" style="padding:0">${k === 'off' ? t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and turns the PC off. It can't see other games and apps.` : t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and puts the PC to sleep. It can't see other games and apps.`}</p>` : ''}</div>${k === 'sleep' ? `<h3 style="padding-top:0">${t`Sleep timer`}</h3><div class="three" style="padding-top:8px">${[30, 60, 90].map((m) => `<button class="btn" id="tm-${m}" data-pc="sleep" data-when="timer" data-min="${m}">${t`${m} min`}</button>`).join('')}</div><p class="note" style="padding:10px 20px 24px">${t`The PC goes to sleep at that time even if something is still running.`}</p>` : ''}`;
+    <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="pcNow" data-pc="${k}" data-when="now">${act.length ? anyway : now}</button>${k !== 'restart' ? `<button class="btn" id="pcIdle" data-pc="${k}" data-when="idle">${t`When everything is done`}</button><p class="note" style="padding:0">${k === 'off' ? t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and turns the PC off. It can't see other games and apps.` : t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and puts the PC to sleep. It can't see other games and apps.`}${pc?.services ? ' ' + t`It also waits for what your services report as running.` : ''}</p>` : ''}</div>${k === 'sleep' ? `<h3 style="padding-top:0">${t`Sleep timer`}</h3><div class="three" style="padding-top:8px">${[30, 60, 90].map((m) => `<button class="btn" id="tm-${m}" data-pc="sleep" data-when="timer" data-min="${m}">${t`${m} min`}</button>`).join('')}</div><p class="note" style="padding:10px 20px 24px">${t`The PC goes to sleep at that time even if something is still running.`}</p>` : ''}`;
 }
 function gamesCard() { // a phone swipes through all of them, a big screen shows the last played ones
   const l = win.games, show = games || PHONE.matches ? l : l.slice(0, 6);
@@ -546,6 +655,8 @@ function renderPc() {
     if (pc.sound) { put($('muteS'), `<button class="ib" id="muteB" data-mute aria-pressed="${pc.sound.muted}" aria-label="${t`Mute`}">${I[pc.sound.muted || !pc.sound.vol ? 'mute' : 'loud']()}</button>`); if (!dragging) showVol(pc.sound.vol); }
   }
   const some = { apps: !win || win.apps.length > 0 || !!pc?.here, games: !!win?.games.length }; // before the first answer the programs' place is kept
+  $('servicesW').hidden = !(pc?.services && svc); $('loginsW').hidden = !(pc?.services && svc?.groups.some((g) => g.logins.length));
+  if (pc?.services && svc) { put($('services'), servicesCard()); put($('logins'), svc.groups.flatMap((g) => g.logins.map((a) => loginRow(g, a))).join('')); }
   $('appsW').hidden = !some.apps; $('gamesW').hidden = !some.games; columns();
   if (some.games) { put($('gamesN'), t`${size(win.games.reduce((s, g) => s + g.size, 0))} on disk`); put($('games'), gamesCard()); }
 }
@@ -630,10 +741,13 @@ $('fileI').addEventListener('change', async (e) => {
   xhr.open('POST', '/api/file'); xhr.setRequestHeader('X-Control', '1'); if (upload) xhr.send(form);
 });
 $('linkE').addEventListener('click', (e) => { if (e.target.closest('#upX')) { const { xhr } = upload; xhr.readyState && xhr.abort(); } });
-const LOSE = () => t`Everything running in Linux will stop. Flick can't see what that is.`;
+const LOSE = () => {
+  const on = svc?.live ? svc.groups.filter((g) => g.state !== 'off').map((g) => g.name) : [];
+  return svc?.live ? [svc.active.length && t`Running now, will be cut off: ${svc.active.map(tr).join(', ')}.`, on.length && t`These services stop: ${on.join(', ')}.`, t`Anything else in Linux stops too.`].filter(Boolean).join('\n\n') : t`Everything running in Linux will stop. Flick can't see what that is.`;
+};
 async function setMode(m) {
-  if (m === 'play' && lin()?.on && lin().play && !(await ask(t`Start playing?`, LOSE(), t`Start`))) return;
-  await quick('mode', { action: m }); lastW = 0;
+  const stops = m === 'play' && lin()?.on && lin().play; if (stops && !(await ask(t`Start playing?`, LOSE(), t`Start`))) return;
+  await quick('mode', { action: m, ...(stops && svc?.active.length && { force: true }) }); lastW = 0;
 }
 // ---------- notifications ----------
 const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready) : Promise.reject(new Error('no'));
@@ -681,7 +795,7 @@ function patch(a, b) {
 function render() {
   renderPc();
   const l = lin(), b = l && busyOf('linux', l.busy);
-  const [c, say] = offline ? ['bad', t`Can't reach the PC`] : !pc ? ['', t`Loading…`] : pc.plan && !loose() ? ['wait', NOW[pc.plan.action]] : b ? ['wait', b.action === 'off' ? t`Linux is stopping` : t`Linux is starting`] : l && (fail.get('linux') || l.error) ? ['bad', t`Check: ${'Linux'}`] : winErr ? ['bad', t`Windows did not answer`] : l && !l.on ? ['', t`Linux is off`] : ['on', t`All good`];
+  const [c, say] = offline ? ['bad', t`Can't reach the PC`] : !pc ? ['', t`Loading…`] : pc.plan && !loose() ? ['wait', NOW[pc.plan.action]] : b ? ['wait', b.action === 'off' ? t`Linux is stopping` : t`Linux is starting`] : l && (fail.get('linux') || l.error) ? ['bad', t`Check: ${'Linux'}`] : winErr ? ['bad', t`Windows did not answer`] : l && !l.on ? ['', t`Linux is off`] : svc?.live && svc.groups.some((g) => ill(g) || stale(g.backup)) ? ['bad', t`Check: ${svc.groups.filter((g) => ill(g) || stale(g.backup)).map((g) => g.name).join(', ')}`] : svc?.live && svc.groups.some((g) => g.state === 'off') ? ['', t`Off: ${svc.groups.filter((g) => g.state === 'off').map((g) => g.name).join(', ')}`] : ['on', t`All good`];
   put($('sum'), `<span class="dot ${c}"></span><span>${esc(say)}</span>`);
   if (sel) put($('sheet'), pcSheet(sel));
   put($('mem'), memory());
@@ -696,22 +810,26 @@ function render() {
 
 async function get(url, ms = 30000) { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(offline ? 5000 : ms) }); if (!r.ok) throw new Error(await r.text()); return r.json(); }
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Control': '1' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t`Can't reach the PC`); }).then(async (r) => { if (!r.ok) throw Object.assign(new Error(await r.text()), { code: r.status }); return r; });
-let lastW = 0, lastP = 0;
+let lastW = 0, lastP = 0, lastS = 0;
 const once = (fn) => { let p = null; return () => (p ??= fn().finally(() => { p = null; })); };
-const settle = (t, isWin) => /* what was clicked before this answer is in it */ { for (const [k, v] of sent) if (v.at < t && k.startsWith('win:') === isWin) sent.delete(k); };
-const loadWin = once(async () => { const t = Date.now(); try { win = await get('/api/windows'); winErr = null; settle(t, true); } catch (e) { winErr = e.message; } render(); });
-const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { pc = await get('/api/pc', pc ? 9000 : 5000); if (was && !lin()?.busy) lastW = 0; settle(t0, false); localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
-const isWin = (k) => k.startsWith('win:');
-const anyBusy = () => [...sent.keys()].some((k) => !isWin(k) && k !== 'push') || lin()?.busy;
-const winBusy = () => [...sent.keys()].some(isWin) || win?.apps.some((a) => a.busy);
+const kind = (k) => (/^(win|svc):/.exec(k)?.[1] ?? 'pc');
+const settle = (t, of) => /* what was clicked before this answer is in it */ { for (const [k, v] of sent) if (v.at < t && kind(k) === of) sent.delete(k); };
+const loadWin = once(async () => { const t = Date.now(); try { win = await get('/api/windows'); winErr = null; settle(t, 'win'); } catch (e) { winErr = e.message; } render(); });
+const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { pc = await get('/api/pc', pc ? 9000 : 5000); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
+const loadSvc = once(async () => { const t = Date.now(); try { svc = await get('/api/services'); settle(t, 'svc'); } catch { /* loadPc tells when the PC is gone */ } render(); });
+const sends = (of) => [...sent.keys()].some((k) => kind(k) === of && k !== 'push');
+const anyBusy = () => sends('pc') || lin()?.busy;
+const svcBusy = () => sends('svc') || svc?.groups.some((g) => g.busy || g.backup?.busy);
+const winBusy = () => sends('win') || win?.apps.some((a) => a.busy);
 setInterval(() => {
   if (document.hidden) return;
   const n = Date.now();
   if (n - lastW > (winBusy() ? 1500 : 45000)) { lastW = n; loadWin(); }
   if (n - lastP > (offline ? 3000 : pc?.plan || anyBusy() ? 1500 : 5000)) { lastP = n; loadPc(); }
-  if (anyBusy() || winBusy() || pc?.plan || waking) render();
+  if (pc?.services && !offline && n - lastS > (svcBusy() ? 1500 : 10000)) { lastS = n; loadSvc(); }
+  if (anyBusy() || winBusy() || svcBusy() || pc?.plan || waking) render();
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastW = lastP = Date.now(); loadWin(); loadPc(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastW = lastP = Date.now(); lastS = 0; loadWin(); loadPc(); } });
 
 function ask(title, text, ok) {
   $('askT').textContent = title; $('askP').textContent = text; $('askOk').textContent = ok;
@@ -719,15 +837,19 @@ function ask(title, text, ok) {
   return new Promise((r) => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
 }
 async function act(id, action) {
-  const a = win?.apps.find((x) => 'win:' + x.id === id);
+  const a = win?.apps.find((x) => 'win:' + x.id === id), g = svcOf(id), k = action === 'backup' ? id + '/backup' : id;
   if (action === 'off' && a?.confirm && !(await ask(t`Turn off ${a.name}?`, t`Whatever it is doing now will be cut off.`, t`Turn off`))) return;
-  if (id === 'linux' && action === 'off' && !(await ask(t`Turn off Linux?`, LOSE(), t`Turn off`))) return;
-  fail.delete(id); sent.set(id, { action, since: Date.now(), at: Infinity }); render();
-  try { await post('/api/action', { id, action }); sent.get(id).at = Date.now(); } catch (e) { sent.delete(id); fail.set(id, e.message); }
-  lastW = lastP = 0; render();
+  if (action === 'off' && g?.confirm && !(await ask(t`Turn off ${g.name}?`, g.whenOff, t`Turn off`))) return;
+  if (action === 'restart' && g?.confirm && !(await ask(t`Restart ${g.name}?`, [g.restartOnly && g.whenOff, t`It does not answer until the restart is over, usually within a minute.`].filter(Boolean).join('\n\n'), t`Restart it`))) return;
+  const stops = id === 'linux' && action === 'off'; let force = stops && !!svc?.active.length; // what the question names may be cut off
+  if (stops && !(await ask(t`Turn off Linux?`, LOSE(), t`Turn off`))) return;
+  if (stops && Date.now() - again.get(id) < 120000) force = true; again.delete(id);
+  fail.delete(k); sent.set(k, { action, since: Date.now(), at: Infinity }); render();
+  try { await post('/api/action', { id, action, ...(force && { force }) }); sent.get(k).at = Date.now(); } catch (e) { sent.delete(k); fail.set(k, e.message); if (stops && e.message.startsWith('Running now')) again.set(id, Date.now()); }
+  lastW = lastP = lastS = 0; render();
 }
 document.addEventListener('click', (e) => {
-  if (e.target.matches('#sheet')) return e.target.close(); // backdrop
+  if (e.target.matches('#sheet,#log')) return e.target.close(); // backdrop
   const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
   if (b.id === 'theme') { localStorage.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; theme(localStorage.theme); return themeB(); }
   if (d.act) act(d.id, d.act);
@@ -756,8 +878,13 @@ document.addEventListener('click', (e) => {
   else if (d.edit) edit(d.app, { [d.edit]: b.getAttribute('aria-checked') !== 'true' });
   else if (d.add) quick('setup', { action: 'add', key: d.add }, async () => { order = null; await loadWin(); sel = 'progs'; });
   else if (d.remove) quick('setup', { action: 'remove', app: d.remove }, async () => { order = null; await loadWin(); sel = 'progs'; });
+  else if (d.open) openWithToken(d.open);
+  else if (d.cred) toggleCreds(d.cred);
+  else if (d.copy) copy(d.copy, d.i);
+  else if (d.log) { logFor = { kind: d.kind, name: d.log }; $('logT').textContent = d.title; $('log').showModal(); loadLog(); }
   else if ('close' in d) $('sheet').close();
 });
+$('logC').innerHTML = I.x(); $('logR').innerHTML = I.redo(); $('logC').onclick = () => $('log').close(); $('logR').onclick = loadLog;
 $('sheet').addEventListener('close', () => { sel = null; });
 const edit = (id, change) => { const a = win.apps.find((x) => x.id === id); return quick('setup', { action: 'edit', app: id, name: a.name, confirm: a.confirm, keep: a.keep, ...change }, () => loadWin()); };
 $('sheet').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'nameF') edit(e.target.dataset.app, { name: $('nameI').value }); });
