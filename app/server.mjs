@@ -181,7 +181,7 @@ async function linuxView() {
 
 // ---------- actions ----------
 async function act({ id, action, force }) {
-  if (typeof id === 'string' && id.startsWith('svc:') && services && LINUX.enabled) return services.act(id.slice(4), action);
+  if (typeof id === 'string' && id.startsWith('svc:') && services && LINUX.enabled) return busy.has('linux') ? [409, 'Linux is switching'] : (await linuxUp().catch(() => false)) ? services.act(id.slice(4), action) : [409, 'Linux is off'];
   const app = typeof id === 'string' && id.startsWith('win:') ? appById.get(id.slice(4)) : null;
   if (!(app || (id === 'linux' && LINUX.enabled)) || !['on', 'off'].includes(action)) return [400, 'No such action'];
   if (busy.has(id)) return [409, 'Wait, the previous action is still running'];

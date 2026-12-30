@@ -31,7 +31,7 @@ test('services', { concurrency: 12 }, async (t) => {
     }),
     it('looking never starts Linux', { config, state: up }, async (w) => {
       await found(w); w.set({ linux: false }); await w.until(async () => !(await view(w)).live); const v = await view(w); assert.deepEqual(v.groups.map((g) => [g.state, g.parts.length]), [['off', 2], ['off', 2]], 'they stay on the page, off');
-      for (let i = 0; i < 5; i++) { await view(w); await sleep(100); } assert.equal((await w.get('/api/log?kind=container&name=lonely')).code, 409); assert.equal((await w.post({ id: 'login', action: 'player' }, viaTailscale()))[0], 500); await w.post({ id: 'svc:media', action: 'on' }); await sleep(300); assert.ok(!started(w)); assert.deepEqual(w.cmds(), []);
+      for (let i = 0; i < 5; i++) { await view(w); await sleep(100); } assert.equal((await w.get('/api/log?kind=container&name=lonely')).code, 409); assert.equal((await w.post({ id: 'login', action: 'player' }, viaTailscale()))[0], 500); assert.deepEqual(await w.post({ id: 'svc:media', action: 'on' }), [409, 'Linux is off']); await sleep(300); assert.equal((await view(w)).groups[0].error, null); assert.ok(!started(w)); assert.deepEqual(w.cmds(), []);
     }),
     it('off, on, restart, backup', { config, state: up }, async (w) => {
       await found(w); const g = async (i) => (await view(w)).groups[i], idle = (i) => w.until(async () => !(await g(i)).busy), did = () => w.cmds().map((c) => c.linux);
