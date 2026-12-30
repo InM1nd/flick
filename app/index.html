@@ -743,10 +743,14 @@ function pcSheet(id) {
   if (id === 'look') {
     const seg = (name, now, all) => `<h3>${name}</h3><div class="seg" role="radiogroup" aria-label="${name}">${all.map(([v, n, data]) => `<button role="radio" id="v-${v}" aria-checked="${v === now}" ${data}="${v}">${n}</button>`).join('')}</div>`;
     const gauges = pc ? [...(pc.gpu ? [['gpu', t`Graphics`]] : []), ['cpu', t`Processor`], ...pc.disks.map((d) => [d.name, t`Drive ${esc(d.name)}`])] : [];
-    return `${head(t`Customize`)}${pc ? `<div style="padding:0 4px">${nav('arrange', round('move'), t`Arrange the page`, t`Drag the blocks, hide what you don't need`)}${nav('modes', round('pad'), t`Modes`, esc(allModes().map((m) => m.title).join(', ')) || t`None yet`)}${nav('colors', round('paint'), t`Colors`, t`One for each mode`)}${nav('progs', round('programs'), t`Programs`, t`Add, rename, remove`)}</div>` : ''}
+    return `${head(t`Customize`)}${pc ? `<div style="padding:0 4px">${nav('arrange', round('move'), t`Arrange the page`, t`Drag the blocks, hide what you don't need`)}${nav('modes', round('pad'), t`Modes`, esc(allModes().map((m) => m.title).join(', ')) || t`None yet`)}${nav('colors', round('paint'), t`Colors`, t`One for each mode`)}${nav('progs', round('programs'), t`Programs`, t`Add, rename, remove`)}${nav('extras', round('clock'), t`Extras`, t`Switch on what you use`)}</div>` : ''}
       ${seg(t`Language`, LANG, Object.entries(LANGUAGES).map(([k, n]) => [k, n, 'data-lang']))}${seg(t`Theme`, document.documentElement.dataset.theme, [['dark', t`Dark`, 'data-theme'], ['light', t`Light`, 'data-theme']])}
       ${gauges.length ? `<h3>${t`Gauges`}</h3><div style="padding:0 4px">${gauges.map(([k, n]) => sw('g-' + k, n, '', !view.dull.includes(k), `data-gauge="${esc(k)}"`)).join('')}</div>` : ''}
       <div style="padding:16px 4px 0">${sw('sync', t`Same look on all devices`, synced() ? t`Theme, colors, blocks and gauges. Turn it off to give this device a look of its own.` : t`This device has a look of its own. If you turn this on, the shared look replaces it.`, synced(), 'data-sync')}</div>${alert(fail.get('look'), 'padding:4px 20px')}<div class="acts" style="padding-bottom:24px"><button class="btn" id="stockB" data-stock>${t`Back to the default look`}</button></div>`;
+  }
+  if (id === 'extras') {
+    const all = [['plan', t`Modes on a schedule`, t`A mode starts by itself at a set time`], ['timer', t`Turn-off timer`, t`Turns the PC off in 30, 60 or 90 minutes`], ['history', t`Last 24 hours`, t`Temperature and memory as a chart`], ['space', t`Low disk space`, t`A notification when a drive is almost full`]], off = sent.has('extras');
+    return `${sub(t`Extras`, 'look')}<div style="padding:4px 4px 24px">${all.map(([k, n, s]) => sw('x-' + k, n, s, pc.extras[k], `data-extra="${k}"`, off)).join('')}${alert(fail.get('extras'))}</div>`;
   }
   if (id === 'colors') {
     const at = pc ? mode()[0] : '', line = (k, icon, name) => { const c = colorOf(k); return `<div class="hue" id="hue-${k}"><p><span class="tint" style="${dye(c)}">${icon}</span>${esc(name)}${at === k ? `<span class="mb">${t`on now`}</span>` : ''}</p><div class="hues" role="radiogroup" aria-label="${esc(name)}">${HUES.map(([h, n]) => `<button role="radio" id="h-${k}-${h}" aria-checked="${c === h}" aria-label="${n}" title="${n}" data-hue="${k}" data-h="${h}"><i style="${dye(h)}"></i></button>`).join('')}</div></div>`; };
@@ -1032,6 +1036,7 @@ document.addEventListener('click', (e) => {
   else if (d.auto) { const a = win.apps.find((x) => x.id === d.auto), v = !a.auto; quick('auto', { action: a.id, value: v }, () => { a.auto = v; }); }
   else if ('push' in d) togglePush();
   else if (d.share) share(d.share);
+  else if (d.extra) { const v = !pc.extras[d.extra]; quick('extras', { action: d.extra, value: v }, () => { pc.extras[d.extra] = v; }); }
   else if (d.sched) setSched({ [d.sched]: !pc.sched[d.sched] });
   else if (d.ready) quick('wake', { action: 'ready', value: d.ready === '1' });
   else if ('wake' in d) { waking = Date.now(); render(); location.href = intent('//' + WAKE_ID, 'http-shortcuts'); }

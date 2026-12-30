@@ -339,6 +339,15 @@ async function schedTick(now = new Date()) {
 }
 setInterval(() => schedTick().catch((e) => log('schedule: ' + e.message)), T.tick).unref();
 
+// ---------- extras: what can be switched off as a whole, on the page under "Customize" ----------
+const EXTRAS = path.join(DATA, 'extras.json'), extras = { plan: true, history: true, space: true, timer: true };
+try { const o = JSON.parse(readFileSync(EXTRAS, 'utf8')); for (const k in extras) if (typeof o?.[k] === 'boolean') extras[k] = o[k]; } catch (e) { if (e.code !== 'ENOENT') log('extras.json: ' + e.message); }
+async function extrasAct({ action, value }) {
+  if (typeof action !== 'string' || !Object.hasOwn(extras, action) || typeof value !== 'boolean') return [400, 'No such action'];
+  writeFileSync(EXTRAS, JSON.stringify({ ...extras, [action]: value })); extras[action] = value;
+  log(`extras ${action} ${value}`); return [200, 'ok'];
+}
+
 // ---------- the look: one for all devices ----------
 // Only plain data with plain names is taken. What the names mean is up to the page, which cleans what it gets.
 const LOOK = path.join(DATA, 'look.json'), NAME = /^[A-Za-z0-9-]{0,40}$/;
@@ -375,7 +384,7 @@ async function pcView(here, local) { // here: without Tailscale, so nobody's log
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, add: local, look, local: `http://localhost:${PORT}`,
+    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, add: local, look, extras, local: `http://localhost:${PORT}`,
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
@@ -454,7 +463,7 @@ function remember(key, value) {
 }
 // Quick things: the answer comes when it is done.
 const quick = {
-  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct,
+  pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct, extras: extrasAct,
   async sound({ action, value }) {
     if (action === 'volume' && Number.isInteger(value) && value >= 0 && value <= 100) await helper('volume', { value });
     else if (action === 'mute' && typeof value === 'boolean') await helper('mute', { value });
