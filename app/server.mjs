@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { readFile, statfs } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { createGate, isHere } from './access.mjs';
+import { atPc, createGate, isHere } from './access.mjs';
 import { change, check, DATA, DEFAULTS, isObject, load } from './config.mjs';
 import { language, translate } from './i18n.mjs';
 import { cover, cpu, createHelper, disks, games, minutesSince, nightOf } from './pc.mjs';
@@ -369,13 +369,13 @@ if (services) {
 const media = { 'Spotify.exe': 'Spotify', MSEdge: 'Edge', Chrome: 'Chrome' };
 const READY = path.join(DATA, 'wake-ready'); // the file exists once the phone is set up to wake this PC
 let known = null; // a slow player must not make the page think that the PC is off
-async function pcView(here) {
+async function pcView(here, local) { // here: without Tailscale, so nobody's login is known; local: at the PC, either way
   const state = helper('state').then((r) => (known = r), () => (known = null));
   const [s, d, linux] = await Promise.all([Promise.race([state, sleep(3000).then(() => known)]), disks(CFG.disks), linuxView()]);
   return {
     now: Date.now(), cpu: cpu(), gpu: s?.gpu ?? null, disks: d, sound: s && s.vol !== null ? { vol: s.vol, muted: s.muted } : null, game: s?.game ? String(s.game) : null,
     media: s?.media ? { ...s.media, app: Object.hasOwn(media, s.media.app) ? media[s.media.app] : s.media.app.replace(/\.exe$/i, '').split(/[!_]/)[0] } : null, plan, error: Date.now() - pcErrorAt < 600_000 ? pcError : null, wake: existsSync(READY), sched,
-    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, look, local: `http://localhost:${PORT}`,
+    linux, services: !!services && !!linux, modes: MODES, mode: modeRun, steam: !!STEAM, phone: { wake: !!(ADDRESS && WAKE.mac), send: !!ADDRESS }, dry: DRY, here, add: local, look, local: `http://localhost:${PORT}`,
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
@@ -412,11 +412,11 @@ async function modeAct({ action, force }) {
   Promise.all([...programs.map(go), rest()]).catch((e) => { log('mode: ' + e.message); mine.error = e.message.slice(0, 300); }).finally(() => { mine.busy = false; });
   return [202, 'ok'];
 }
-// "Modes" and "Programs" on the page. Adding a program gives everybody with access a button for it, so that is possible only on the PC itself, and only from the Start menu list.
+// "Modes" and "Programs" on the page. Any device may change them, but adding a program gives everybody with access a button for it, so that is possible only on the PC itself, and only from the Start menu list.
 let offered = null; // the last list, by key: the page sends a key, never a path
 const slug = (name) => { const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 26).replace(/-+$/, '') || 'app'; for (let n = 1; ; n++) { const id = n === 1 ? base : `${base}-${n}`; if (!appById.has(id)) return id; } };
-const HERE_ONLY = [403, 'This can be changed only on the PC itself'];
-async function setupAct({ action, key, app, ...b }, here) {
+const HERE_ONLY = [403, 'Programs can be added only on the PC itself'];
+async function setupAct({ action, key, app, ...b }, here, local) {
   // A mode can only switch what has a switch already, so any device may change it. The whole mode comes, change() checks it.
   if (action === 'mode' && isObject(b.mode)) {
     const { id = 'mode-' + Date.now().toString(36), ...m } = b.mode; // never used twice: the schedule and the colours know a mode by its id
@@ -424,7 +424,7 @@ async function setupAct({ action, key, app, ...b }, here) {
     return [200, id];
   }
   if (action === 'mode-remove' && MODES.some((m) => m.id === app)) { use(change((c) => { c.modes = c.modes.filter((m) => m.id !== app); })); return [200, 'ok']; }
-  if (!here) return HERE_ONLY;
+  if (!local && ['list', 'add'].includes(action)) return HERE_ONLY;
   if (action === 'list') {
     const { programs } = await once('programs', {}, 60_000), have = new Set(APPS.flatMap((a) => a.processes.map((p) => p.toLowerCase())));
     offered = new Map();
@@ -558,7 +558,7 @@ const server = http.createServer({ maxHeaderSize: 512 * 1024, requestTimeout: 0 
       if (req.headers['content-type'] !== 'application/json') return send(res, 403, 'forbidden');
       const b = await body(req).catch(() => null);
       if (!b || typeof b !== 'object') return send(res, 400, 'bad request');
-      if (Object.hasOwn(quick, b.id)) return send(res, ...(await quick[b.id](b, isHere(req.headers)).catch((e) => { log(`failed ${b.id}: ${e.message}`); return [500, e.message.slice(0, 300)]; })));
+      if (Object.hasOwn(quick, b.id)) return send(res, ...(await quick[b.id](b, isHere(req.headers), atPc(req.headers)).catch((e) => { log(`failed ${b.id}: ${e.message}`); return [500, e.message.slice(0, 300)]; })));
       return send(res, ...(await act(b)));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
@@ -574,7 +574,7 @@ const server = http.createServer({ maxHeaderSize: 512 * 1024, requestTimeout: 0 
       return jpg ? send(res, 200, jpg, 'image/jpeg', { 'Cache-Control': 'max-age=604800' }) : send(res, 404, 'not found');
     }
     if (p === '/wake.json' && ADDRESS) return send(res, 200, wakeFile(u.searchParams.get('lang')), 'application/json');
-    if (p === '/api/pc') return json(res, await pcView(isHere(req.headers)));
+    if (p === '/api/pc') return json(res, await pcView(isHere(req.headers), atPc(req.headers)));
     if (p === '/api/push-key') return send(res, 200, push.pub);
     if (p === '/api/windows') return json(res, await windowsView());
     if (p === '/api/services') return json(res, await servicesView());

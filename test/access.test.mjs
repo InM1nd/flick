@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { atPc } from '../app/access.mjs';
 import { APPS, HOST, viaTailscale, world } from './world.mjs';
 
 const PLACES = ['/', '/sw.js', '/i18n.mjs', '/manifest.webmanifest', '/icons/flick.png', '/icons/app/chat', '/fonts/golos-latin.woff2', '/games/10.jpg', '/wake.json', '/api/pc', '/api/windows', '/api/push-key', '/healthz', '/nothing'];
@@ -16,6 +17,10 @@ test('who gets in', { concurrency: true }, async (t) => {
     for (const headers of [undefined, { host: `127.0.0.1:${w.port}` }, viaTailscale(), viaTailscale('You@Example.com')]) for (const p of PLACES) assert.equal((await w.get(p, headers)).code, /games|nothing/.test(p) ? 404 : 200, p);
     assert.deepEqual(await w.post({ id: 'sound', action: 'volume', value: 5 }, viaTailscale()), [200, 'ok'], 'HTTP Shortcuts and the page send the same');
     assert.equal(w.cmds().length, 1, 'nothing else got through');
+  });
+  await t.test('at the PC: directly, or through Tailscale from its own address', () => {
+    const own = () => ['100.64.0.1']; assert.equal(atPc({ host: 'localhost' }, own), true); assert.equal(atPc({ ...viaTailscale(), 'x-forwarded-for': '100.64.0.1' }, own), true);
+    for (const x of ['100.64.0.7', '100.64.0.1, 100.64.0.7', '127.0.0.1', '', undefined]) assert.equal(atPc({ ...viaTailscale(), 'x-forwarded-for': x }, own), false, x); assert.equal(atPc({ ...viaTailscale(), 'x-forwarded-for': '127.0.0.1' }), false);
   });
   await t.test('without a list only this PC gets in', async (t) => { const w = await world(t, { config: { allowedLogins: [] } }); assert.equal((await w.get('/', viaTailscale())).code, 403); assert.equal((await w.get('/')).code, 200); });
   await t.test('without an address too', async (t) => { const w = await world(t, { config: { address: '' } }); assert.equal((await w.get('/', viaTailscale())).code, 403); assert.equal((await w.get('/')).code, 200); assert.equal((await w.get('/wake.json')).code, 404); assert.deepEqual((await w.pc()).phone, { wake: false, send: false }); });

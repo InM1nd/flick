@@ -76,14 +76,14 @@ To try Flick without letting it do anything, set `"dryRun": true` in `config.jso
 
 The button with the sliders at the top right.
 
-- **Arrange the page.** Drag the blocks with the mouse, also between the columns. The page has two, three or four of them, as many as fit into the window, and remembers an arrangement for each. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
+- **Arrange the page.** Drag the blocks with the mouse, also between the columns. The page has up to four of them. Every computer shows the same arrangement; a window that is too narrow for it puts neighbouring columns together, and a phone has an arrangement of its own. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
 - **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
 - **Colors.** One for each mode and one for the time when none is on.
-- **Programs.** On the PC itself: add programs from the Start menu, rename and remove them.
+- **Programs.** Rename and remove them. New ones from the Start menu are added on the PC itself.
 - **Language, theme, gauges.**
 
 The theme, colours, blocks and gauges are the same on all your devices: change them on one, and the others follow within a few seconds. To set up one device differently, turn off **Same look on all devices** on it. The language is chosen on each device, programs and modes are the same everywhere.
-Programs can be added only on the PC itself (`http://localhost:8450`), so that a lost phone cannot be used to start something new there.
+Programs can be added only on the PC itself, so that a lost phone cannot be used to start something new there.
 
 ## Open it from the phone
 

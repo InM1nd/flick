@@ -275,7 +275,7 @@ body.still .blk{animation:none}
   body:not(.arr) .blk:not(.off)~.blk:has(.hd){margin-top:14px}
   /* what is inside a block follows the width of its column */
   .blk{container-type:inline-size}
-  .aps{grid-template-columns:repeat(auto-fill,minmax(107px,1fr))}.hw{grid-template-columns:repeat(auto-fit,minmax(73px,1fr))}
+  .aps{grid-template-columns:repeat(auto-fill,minmax(102px,1fr))}.hw{grid-template-columns:repeat(auto-fit,minmax(73px,1fr))}
   @container (min-width:560px){.aps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
   @container (min-width:640px){
     #state{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.hw{align-content:center;border-top:0;border-left:1px solid var(--line)}
@@ -514,23 +514,25 @@ function details(m) {
 
 // ---------- the look ----------
 const BLOCKS = { modes: ['modes', t`Modes`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
-// The blocks of every column when 2, 3 or 4 of them fit. A phone shows the two as its tabs.
+// The blocks of every column when 2, 3 or 4 of them fit and nobody has moved anything. A phone shows the two as its tabs.
 const ORDER = {
   2: [['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], ['services', 'apps', 'games', 'logins']],
   3: [['modes', 'linux', 'power', 'sound', 'send', 'extra'], ['state', 'services', 'logins'], ['apps', 'games']],
   4: [['modes', 'linux', 'power', 'sound', 'logins'], ['state', 'apps'], ['services', 'extra'], ['send', 'games']],
 };
-const STOCK = { cols: {}, hide: [], dull: [], colors: {} }; // cols: { 3: [[ids], [ids], [ids]] }, only for the numbers of columns that were rearranged
+const STOCK = { wide: [], phone: [], hide: [], dull: [], colors: {} }; // wide: the columns as they were arranged, [[ids], [ids], …], the same on every computer; phone: its two tabs. Empty: never arranged
 const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`], ['white', t`White`]];
 function clean(v) { // the saved look or the shared one, by any version of the page, becomes a look that can be shown
+  const old = v?.cols ?? {}, two = old[2] ?? (v?.left || v?.right ? [v.left, v.right] : null), wide = v?.wide ?? old[4] ?? old[3] ?? two, phone = v?.phone ?? two; // before, every number of columns had an arrangement of its own, and at first there were only two
   v = { ...structuredClone(STOCK), ...(v?.hue && { colors: { '': v.hue, work: v.hue, play: v.play } }), ...v }; /* the first version had two colours */
-  const old = v.cols ?? {}, was = v.left || v.right ? { 2: [v.left, v.right], ...old } : old; v.cols = {}; // before there were only two columns
-  for (const [k, stock] of Object.entries(ORDER)) {
-    if (!Array.isArray(was[k])) continue;
-    const met = new Set(), l = stock.map((_, i) => (Array.isArray(was[k][i]) ? was[k][i] : []).filter((x) => typeof x === 'string' && Object.hasOwn(BLOCKS, x) && !met.has(x) && met.add(x)));
-    stock.forEach((ids, i) => l[i].push(...ids.filter((x) => !met.has(x)))); // a newer Flick may know more blocks than the saved look
-    if (JSON.stringify(l) !== JSON.stringify(stock)) v.cols[k] = l;
-  }
+  const known = (was, phone) => {
+    if (!Array.isArray(was) || !was.length) return [];
+    const met = new Set(), l = Array.from({ length: phone ? 2 : 4 }, (_, i) => (Array.isArray(was[i]) ? was[i] : []).filter((x) => typeof x === 'string' && Object.hasOwn(BLOCKS, x) && !met.has(x) && met.add(x))).filter((c) => phone || c.length);
+    if (!met.size) return [];
+    const stock = ORDER[l.length] ?? [Object.keys(BLOCKS)]; stock.forEach((ids, i) => l[i].push(...ids.filter((x) => !met.has(x)))); // a newer Flick may know more blocks than the saved look
+    return JSON.stringify(l) === JSON.stringify(stock) ? [] : l;
+  };
+  v.wide = known(wide); v.phone = known(phone, true);
   for (const k of ['hide', 'dull']) v[k] = Array.isArray(v[k]) ? v[k].filter((x) => typeof x === 'string') : [];
   v.colors = Object.fromEntries(Object.entries(v.colors ?? {}).filter(([, c]) => HUES.some(([h]) => h === c)));
   return Object.fromEntries(Object.keys(STOCK).map((k) => [k, v[k]]));
@@ -568,22 +570,23 @@ function paint(id) { const c = colorOf(id), s = document.body.style; if (c !== '
 const el = (id) => $(BLOCKS[id][0]), blk = (id) => el(id).parentNode;
 for (const id in BLOCKS) { const e = el(id), w = document.createElement('div'); w.className = 'blk'; w.dataset.b = id; e.replaceWith(w); w.append(e); }
 const PHONE = matchMedia('(max-width:760px)'), COL = [...document.querySelectorAll('.col')];
-const fits = () => (innerWidth < 1200 ? 2 : innerWidth < 1500 ? 3 : 4);
-let n = fits(); // how many columns the blocks stand in now
-const cols = (k = n) => view.cols[k] ?? ORDER[k];
+const fits = () => (innerWidth < 1080 ? 2 : innerWidth < 1400 ? 3 : 4);
+let n = fits(), tabs = PHONE.matches; // how many columns there is room for now; the two of a phone are its tabs
+const fold = (l) => l.reduce((r, c, i) => { r[l.length > n ? Math.floor(i * n / l.length) : i].push(...c); return r; }, Array.from({ length: n }, () => [])); // too narrow for all: neighbours go into one column
+const cols = (phone = tabs) => (phone ? (view.phone.length ? view.phone : ORDER[2]) : view.wide.length ? fold(view.wide) : ORDER[n]);
 function place() { // the real elements move, so the Tab key follows the eye
   const f = document.activeElement;
   cols().forEach((ids, c) => ids.forEach((id, i) => { if (COL[c].children[i] !== blk(id)) COL[c].insertBefore(blk(id), COL[c].children[i] ?? null); }));
   if (f !== document.activeElement) f.focus({ preventScroll: true }); // an element that moves loses it
-  document.body.classList.toggle('stock', !view.cols[2]);
+  document.body.classList.toggle('stock', !view.phone.length);
 }
-addEventListener('resize', () => { if (n !== fits()) { drop(); n = fits(); place(); } render(); });
+addEventListener('resize', () => { if (n !== fits() || tabs !== PHONE.matches) { drop(); n = fits(); tabs = PHONE.matches; place(); } render(); });
 let arr = false; // the page is being arranged
 const seen = (id) => !blk(id).classList.contains('off');
 function columns() {
   const dead = offline && !pc; // only what works without the PC
   for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (dead && id !== 'extra') || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan))); // a countdown can always be cancelled
-  const [l, r] = cols(2).map((ids) => ids.filter(seen)), own = (id) => id === 'services' || id === 'logins', has = { pc: l.length > 0, services: r.some(own), programs: r.some((id) => !own(id)) }, open = Object.keys(has).filter((k) => has[k]), nav = document.querySelector('nav');
+  const [l, r] = cols(true).map((ids) => ids.filter(seen)), own = (id) => id === 'services' || id === 'logins', has = { pc: l.length > 0, services: r.some(own), programs: r.some((id) => !own(id)) }, open = Object.keys(has).filter((k) => has[k]), nav = document.querySelector('nav');
   COL.forEach((c, i) => { // an empty column is there only to drop a block into
     c.hidden = i >= n || !(arr || cols()[i].some(seen));
     c.ariaLabel = c.dataset.col = !PHONE.matches ? t`Column ${i + 1}` : !i ? t`“PC” tab` : pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`;
@@ -632,7 +635,16 @@ function follow() {
 function drop() {
   if (!held) return; const { w } = held; held = null;
   const from = w.style.translate; w.style.translate = ''; w.classList.remove('held'); if (from && !CALM.matches) w.animate([{ translate: from }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  view.cols[n] = COL.slice(0, n).map((c) => [...c.children].map((k) => k.dataset.b)); Object.assign(view, clean(view)); keep(); place(); render();
+  const l = COL.slice(0, n).map((c) => [...c.children].map((k) => k.dataset.b));
+  if (JSON.stringify(l) !== JSON.stringify(cols())) {
+    if (tabs) view.phone = l;
+    else if (view.wide.length > n) { // more columns than are shown here: only this block moves, next to its new neighbour, and a bigger screen keeps its columns
+      const id = w.dataset.b, near = w.previousElementSibling ?? w.nextElementSibling, c = near && view.wide.find((x) => x.includes(near.dataset.b));
+      if (c) { for (const x of view.wide) if (x.includes(id)) x.splice(x.indexOf(id), 1); c.splice(c.indexOf(near.dataset.b) + (near === w.previousElementSibling), 0, id); } else view.wide = l;
+    } else view.wide = l;
+    Object.assign(view, clean(view)); keep();
+  }
+  place(); render();
 }
 document.addEventListener('keydown', (e) => {
   if (!arr || $('sheet').open) return;
@@ -644,7 +656,7 @@ document.addEventListener('keydown', (e) => {
   held = { w }; drop(); e.target.focus(); w.scrollIntoView({ block: 'nearest' });
 });
 $('barD').onclick = () => arrange(false);
-$('barR').onclick = () => { delete view.cols[n]; view.hide = []; keep(); place(); render(); };
+$('barR').onclick = () => { view[tabs ? 'phone' : 'wide'] = []; view.hide = []; keep(); place(); render(); };
 place();
 
 // ---------- the PC tab ----------
@@ -755,8 +767,8 @@ function pcSheet(id) {
       <div class="row"><div class="main" style="min-height:58px">${round('loud')}<span class="txt nm">${t`Volume`}</span></div><select class="pick" id="volM" data-m="${m.id}" aria-label="${t`Volume`}"${stop}><option value="">${t`Leave as it is`}</option>${vols.map((v) => `<option value="${v}"${v === m.volume ? ' selected' : ''}>${v}%</option>`).join('')}</select></div></div>
       ${linuxIn(m) === 'on' && !m.on.includes('linux') && lin() ? `<p class="note" style="padding:10px 20px 0">${t`Linux starts too, the services run in it.`}</p>` : ''}<div class="acts" style="padding-bottom:24px"><button class="btn" id="rmM" data-rmmode="${m.id}"${stop}>${t`Remove this mode`}</button></div>`;
   }
-  if (id === 'progs') return `${sub(t`Programs`, 'look')}<p class="what">${pc.here ? t`The tiles on the page. What a mode does with them is set in “Modes”.` : t`Programs can be added and changed only on the PC itself. Open ${esc(pc.local)} there.`}</p>${pc.here ? `<div style="padding:8px 4px 0">${(win?.apps ?? []).map((a) => nav('prog:' + a.id, `<img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30">`, esc(a.name))).join('')}</div>
-      <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="addP" data-to="add"${offline ? ' disabled' : ''}>${I.plus()}${t`Add a program`}</button></div>` : ''}${err}`;
+  if (id === 'progs') return `${sub(t`Programs`, 'look')}<p class="what">${t`The tiles on the page. What a mode does with them is set in “Modes”.`}</p><div style="padding:8px 4px 0">${(win?.apps ?? []).map((a) => nav('prog:' + a.id, `<img class="ic" src="/icons/app/${a.id}" alt="" width="30" height="30">`, esc(a.name))).join('')}</div>
+      <div class="acts" style="padding-bottom:24px">${pc.add ? `<button class="btn dark" id="addP" data-to="add"${offline ? ' disabled' : ''}>${I.plus()}${t`Add a program`}</button>` : `<p class="note" style="padding:0">${t`New programs can be added only on the PC itself: open Flick there.`}</p>`}</div>${err}`;
   if (id.startsWith('prog:')) {
     const k = id.slice(5), a = win?.apps.find((x) => x.id === k); if (!a) return sub('', 'progs');
     return `${sub(esc(a.name), 'progs')}<form class="field" id="nameF" data-app="${k}"><input id="nameI" value="${esc(a.name)}" maxlength="60" required aria-label="${t`Name`}"><button class="btn"${stop}>${t`Save`}</button></form>
@@ -803,7 +815,7 @@ function renderPc() {
     $('sound').hidden = !pc.sound; put($('media'), media()); put($('hw'), hw()); $('hw').hidden = !$('hw').children.length;
     if (pc.sound) { put($('muteS'), `<button class="ib" id="muteB" data-mute aria-pressed="${pc.sound.muted}" aria-label="${t`Mute`}">${I[pc.sound.muted || !pc.sound.vol ? 'mute' : 'loud']()}</button>`); if (!dragging) showVol(pc.sound.vol); }
   }
-  const some = { apps: !win || win.apps.length > 0 || !!pc?.here, games: !!win?.games.length }; // before the first answer the programs' place is kept
+  const some = { apps: !win || win.apps.length > 0 || !!pc?.add, games: !!win?.games.length }; // before the first answer the programs' place is kept
   $('servicesW').hidden = !(pc?.services && svc); $('loginsW').hidden = !(pc?.services && svc?.groups.some((g) => g.logins.length));
   if (pc?.services && svc) { put($('services'), servicesCard()); put($('logins'), svc.groups.flatMap((g) => g.logins.map((a) => loginRow(g, a))).join('')); }
   $('appsW').hidden = !some.apps; $('gamesW').hidden = !some.games; columns();
