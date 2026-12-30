@@ -46,7 +46,8 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 h2{font:500 14px/1.3 var(--big)}
 
-.wrap{position:relative;max-width:1120px;margin:0 auto;padding:32px 28px 56px}
+/* --cols is how many columns are shown, see columns() in the script. None gets wider than 820px. */
+.wrap{position:relative;max-width:max(1120px,calc(var(--cols,2)*844px + 32px));margin:0 auto;padding:32px 28px 56px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
 .top h1{display:flex;align-items:center;gap:10px;font:600 22px/1 var(--big);letter-spacing:-.02em}
 .end{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:1}
@@ -59,11 +60,9 @@ h2{font:500 14px/1.3 var(--big)}
 .dot.on{background:var(--on)}.dot.wait{background:var(--warn)}.dot.bad{background:var(--bad)}
 
 .card{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--edge)}
-/* two columns, or one in the middle when there are no programs and no games */
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 24px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:24px;align-items:start}
 .grid.one{grid-template-columns:minmax(0,560px);justify-content:center}
-#programs{display:grid;gap:28px;align-content:start}
-.stack{display:grid;gap:14px}
+.col{display:grid;gap:14px;align-content:start}
 .hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 6px 12px}
 .hd span,.note{color:var(--soft);font-size:13px}
 .note{padding:10px 6px 0}
@@ -198,7 +197,7 @@ img.ic{background:none;border-radius:0;width:30px;height:30px;margin:0 4px;objec
 .creds dd.v{font:14px/1.4 var(--mono);overflow-wrap:anywhere;user-select:all;padding:6px 0}
 .err{color:var(--bad);font-size:14px;padding:0 16px 14px;overflow-wrap:anywhere;white-space:pre-wrap}
 
-.games{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:16px}
+.games{display:grid;grid-template-columns:repeat(var(--per,3),1fr);gap:18px 14px;padding:16px}
 .game{display:block;width:100%;align-self:start}.game img{display:block;width:100%;height:auto;font-size:0;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--fill);transition:scale .25s}
 @media (hover:hover){.game:hover:not(:disabled) img{scale:1.03}}.game:active:not(:disabled) img{scale:.97}
 .game .nm{margin-top:9px;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -206,8 +205,8 @@ img.ic{background:none;border-radius:0;width:30px;height:30px;margin:0 4px;objec
 .wide{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:50px;font-weight:500;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
 @media (hover:hover){.wide:hover{color:var(--ink);background:var(--hover)}}
 
-#wake{padding:24px 22px;margin-bottom:20px}#wake h2{font-size:20px;letter-spacing:-.02em;margin-bottom:10px}#wake p{color:var(--soft)}#wake .btn{margin-top:20px;width:100%;min-height:56px}
-body.dead .blk:not([data-b=extra]),body.dead nav{display:none!important}body.dead .grid>section{display:block!important}
+#share,#wake{max-width:1064px;margin-inline:auto}#wake{padding:24px 22px;margin-bottom:20px}#wake h2{font-size:20px;letter-spacing:-.02em;margin-bottom:10px}#wake p{color:var(--soft)}#wake .btn{margin-top:20px;width:100%;min-height:56px}
+body.dead nav{display:none!important}body.dead .grid>section:not([hidden]){display:grid}
 
 dialog{border:0;background:var(--card);color:var(--ink);padding:0}
 dialog::backdrop{background:#0008;transition:opacity .22s}
@@ -255,8 +254,8 @@ nav{display:none}
 .pick{flex:none;height:44px;max-width:50%;padding:0 10px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;font-weight:500}
 /* arranging the page: every block gets a bar to hold it by, and what is inside does not react */
 .arr{user-select:none;-webkit-user-select:none}.arr .wrap{padding-bottom:140px}
-.arr .stack,.arr #programs{gap:10px;align-content:start;min-height:160px;padding:10px;border-radius:30px;box-shadow:inset 0 0 0 1.5px var(--edge)}
-.arr .stack::before,.arr #programs::before{content:attr(data-col);padding:4px 8px 0;color:var(--soft);font-size:13px;font-weight:500}
+.arr .grid{align-items:stretch}.arr .col{gap:10px;min-height:160px;padding:10px;border-radius:30px;box-shadow:inset 0 0 0 1.5px var(--edge)}
+.arr .col::before{content:attr(data-col);padding:4px 8px 0;color:var(--soft);font-size:13px;font-weight:500}
 .arr .blk{display:grid;gap:4px;padding:4px 8px 8px;border-radius:22px;background:color-mix(in oklab,var(--card) 60%,var(--bg));box-shadow:inset 0 0 0 1px var(--edge)}
 .arr .blk>:first-child{order:1;max-height:92px;overflow:hidden;opacity:.6;border-radius:16px;transition:opacity .2s}.arr .gone>:first-child{opacity:.14}.gone .grip{color:var(--soft)}
 .arr .hd{display:none}.tools{display:flex;align-items:center}.grip{flex:1;display:flex;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:14px;font-weight:500;font-size:15px;cursor:grab;touch-action:none}.grip svg{color:var(--soft)}
@@ -269,21 +268,32 @@ body.still .blk{animation:none}
 
 @keyframes rise{from{opacity:0;translate:0 14px}}
 .blk{animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards}
-.stack>:nth-child(2){animation-delay:.05s}.stack>:nth-child(3){animation-delay:.1s}.stack>:nth-child(4){animation-delay:.15s}.stack>:nth-child(n+5){animation-delay:.2s}
+.col>:nth-child(2){animation-delay:.05s}.col>:nth-child(3){animation-delay:.1s}.col>:nth-child(4){animation-delay:.15s}.col>:nth-child(n+5){animation-delay:.2s}
 
-@media (min-width:761px){@starting-style{#sheet[open]{transform:translateX(100%)}}}
+@media (min-width:761px){
+  @starting-style{#sheet[open]{transform:translateX(100%)}}
+  body:not(.arr) .blk:not(.off)~.blk:has(.hd){margin-top:14px}
+  /* what is inside a block follows the width of its column */
+  .blk{container-type:inline-size}
+  .aps{grid-template-columns:repeat(auto-fill,minmax(107px,1fr))}.hw{grid-template-columns:repeat(auto-fit,minmax(73px,1fr))}
+  @container (min-width:560px){.aps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+  @container (min-width:640px){
+    #state{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}.hw{align-content:center;border-top:0;border-left:1px solid var(--line)}
+    :is(#services,#extra){display:grid;grid-template-columns:1fr 1fr}:is(#services,#extra)>:not(.row){grid-column:1/-1}:is(#services,#extra)>.row:nth-child(2)::before{display:none}
+  }
+}
 @media (max-width:760px){
   .wrap{padding:max(14px,env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom))}
   .top{margin-bottom:16px}.top h1{font-size:19px}.top h1 img{width:30px;height:30px}#sum{font-size:13px;padding:0 12px}
   .grid,.grid.one{display:block}
-  .grid section,.grid #programs{display:none}
-  body[data-tab=pc] #pc{display:block}body:is([data-tab=programs],[data-tab=services]) .grid #programs{display:grid}
+  .grid>section{display:none}
+  body[data-tab=pc] #pc{display:grid}body:is([data-tab=programs],[data-tab=services]) .grid #programs{display:grid}
   /* services get a tab of their own, unless they were moved to the first one */
   body[data-tab=programs]:not(.arr) #programs>:is([data-b=services],[data-b=logins]),body[data-tab=services]:not(.arr) #programs>:not([data-b=services],[data-b=logins]){display:none}
-  body.arr #pc{display:block;margin-bottom:12px}body.arr .grid #programs{display:grid}#bar{flex-wrap:wrap;padding:12px}#bar p{flex:1 0 100%;margin:0 4px 4px;text-align:center;font-size:13px}#bar .btn{flex:1}
+  body.arr #pc{display:grid;margin-bottom:12px}body.arr .grid #programs{display:grid}#bar{flex-wrap:wrap;padding:12px}#bar p{flex:1 0 100%;margin:0 4px 4px;text-align:center;font-size:13px}#bar .btn{flex:1}
   .games{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:104px;gap:10px;margin:0 -16px;padding:0 16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:16px;scrollbar-width:none}
   .game{scroll-snap-align:start}.game .nm{font-size:13px;margin-top:7px;display:block;white-space:nowrap;text-overflow:ellipsis}.game .sub:not(.wait){display:none}
-  body.stock:not(.arr) [data-b=games]{order:-1}#games{background:none;box-shadow:none;overflow:visible;border-radius:0}#programs{gap:24px}
+  body.stock:not(.arr) [data-b=games]{order:-1}#games{background:none;box-shadow:none;overflow:visible;border-radius:0}body:not(.arr) #programs{gap:24px}
   nav{position:fixed;z-index:5;inset:auto 0 calc(12px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:min(calc(var(--n,2)*135px),calc(100% - 32px));margin:0 auto;padding:5px;border-radius:30px;background:color-mix(in oklab,var(--card) 82%,transparent);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 34px light-dark(#0b1f1526,#0009),inset 0 0 0 1px var(--edge)}
   nav a{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;height:54px;border-radius:25px;font-size:12px;font-weight:500;color:var(--soft);transition:color .2s}
   nav a[aria-current]{color:var(--ink);background:var(--fill)}
@@ -301,7 +311,7 @@ body.still .blk{animation:none}
   <section class="card" id="share" data-aria="Send to the PC" hidden></section>
   <section class="card" id="wake" data-aria="The PC isn't answering" hidden></section>
   <main class="grid" id="grid">
-    <section id="pc" data-aria="PC"><div class="stack" id="left">
+    <section class="col" id="pc">
       <div id="modes"></div>
       <div class="card" id="linux" hidden></div>
       <div id="power"></div>
@@ -309,13 +319,15 @@ body.still .blk{animation:none}
       <div class="card" id="state"><div id="mem"></div><dl class="hw" id="hw" hidden></dl></div>
       <div class="card" id="send"><form id="linkF"><button class="ib" type="button" id="fileB" data-aria="Send files to the PC"></button><input type="file" id="fileI" multiple hidden><textarea id="linkI" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" data-hint="Link or text" data-aria="Link or text for the PC"></textarea><button class="btn" id="linkB"></button></form><div id="linkE"></div></div>
       <div class="card" id="extra"></div>
-    </div></section>
-    <section id="programs" aria-labelledby="t2">
+    </section>
+    <section class="col" id="programs">
       <div id="servicesW" hidden><div class="hd"><h2 data-t>Services</h2></div><div class="card" id="services"></div></div>
-      <div id="appsW"><div class="hd"><h2 id="t2" data-t>Windows apps</h2><span id="autoW"></span></div><div id="apps"></div></div>
+      <div id="appsW"><div class="hd"><h2 data-t>Windows apps</h2><span id="autoW"></span></div><div id="apps"></div></div>
       <div id="gamesW" hidden><div class="hd"><h2 data-t>Steam games</h2><span id="gamesN"></span></div><div class="card" id="games"></div></div>
       <div id="loginsW" hidden><div class="hd"><h2 data-t>Logins</h2></div><div class="card" id="logins"></div></div>
     </section>
+    <section class="col" hidden></section>
+    <section class="col" hidden></section>
   </main>
   <p class="note" id="none" style="text-align:center" data-t hidden>Everything is hidden. Tap the sliders at the top, then “Arrange the page”.</p>
 </div>
@@ -395,7 +407,6 @@ const when = (ms) => {
 };
 const DOING = { on: t('Turning on'), off: t('Turning off'), restart: t('Restarting'), backup: t('Backing up') };
 
-const PHONE = matchMedia('(max-width:760px)');
 let win = null, winErr = null, offline = false, sel = null, order = null;
 const sent = new Map(), fail = new Map(); // sent: clicked, the server has not reported it yet
 const secs = (b) => Math.max(0, Math.round((Date.now() - b.since) / 1000));
@@ -503,12 +514,23 @@ function details(m) {
 
 // ---------- the look ----------
 const BLOCKS = { modes: ['modes', t`Modes`], linux: ['linux', 'Linux'], power: ['power', t`Sleep, turn off, restart`], sound: ['sound', t`Sound and music`], state: ['state', t`Memory and gauges`], send: ['send', t`Link, text, files`], extra: ['extra', t`Notifications and schedule`], apps: ['appsW', t`Windows apps`], games: ['gamesW', t`Steam games`], services: ['servicesW', t`Services`], logins: ['loginsW', t`Logins`] };
-const STOCK = { left: ['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], right: ['services', 'apps', 'games', 'logins'], hide: [], dull: [], colors: {} };
+// The blocks of every column when 2, 3 or 4 of them fit. A phone shows the two as its tabs.
+const ORDER = {
+  2: [['modes', 'linux', 'power', 'sound', 'state', 'send', 'extra'], ['services', 'apps', 'games', 'logins']],
+  3: [['modes', 'linux', 'power', 'sound', 'send', 'extra'], ['state', 'services', 'logins'], ['apps', 'games']],
+  4: [['modes', 'linux', 'power', 'sound', 'logins'], ['state', 'apps'], ['services', 'extra'], ['send', 'games']],
+};
+const STOCK = { cols: {}, hide: [], dull: [], colors: {} }; // cols: { 3: [[ids], [ids], [ids]] }, only for the numbers of columns that were rearranged
 const HUES = [[158, t`Green`], [195, t`Teal`], [250, t`Blue`], [295, t`Violet`], [345, t`Pink`], [25, t`Red`], [55, t`Orange`], [95, t`Yellow`], ['white', t`White`]];
-function clean(v) { // the saved look or the shared one. A newer Flick may know more blocks than it, and an older one fewer
-  v = { ...structuredClone(STOCK), ...(v?.hue && { colors: { '': v.hue, work: v.hue, play: v.play } }), ...v }; delete v.hue; delete v.play; /* the first version had two colours */
-  const known = (l) => (Array.isArray(l) ? l.filter((x, i) => typeof x === 'string' && Object.hasOwn(BLOCKS, x) && l.indexOf(x) === i) : []);
-  v.left = known(v.left); v.right = known(v.right).filter((x) => !v.left.includes(x)); for (const k of ['left', 'right']) v[k].push(...STOCK[k].filter((x) => !v.left.includes(x) && !v.right.includes(x)));
+function clean(v) { // the saved look or the shared one, by any version of the page, becomes a look that can be shown
+  v = { ...structuredClone(STOCK), ...(v?.hue && { colors: { '': v.hue, work: v.hue, play: v.play } }), ...v }; /* the first version had two colours */
+  const old = v.cols ?? {}, was = v.left || v.right ? { 2: [v.left, v.right], ...old } : old; v.cols = {}; // before there were only two columns
+  for (const [k, stock] of Object.entries(ORDER)) {
+    if (!Array.isArray(was[k])) continue;
+    const met = new Set(), l = stock.map((_, i) => (Array.isArray(was[k][i]) ? was[k][i] : []).filter((x) => typeof x === 'string' && Object.hasOwn(BLOCKS, x) && !met.has(x) && met.add(x)));
+    stock.forEach((ids, i) => l[i].push(...ids.filter((x) => !met.has(x)))); // a newer Flick may know more blocks than the saved look
+    if (JSON.stringify(l) !== JSON.stringify(stock)) v.cols[k] = l;
+  }
   for (const k of ['hide', 'dull']) v[k] = Array.isArray(v[k]) ? v[k].filter((x) => typeof x === 'string') : [];
   v.colors = Object.fromEntries(Object.entries(v.colors ?? {}).filter(([, c]) => HUES.some(([h]) => h === c)));
   return Object.fromEntries(Object.keys(STOCK).map((k) => [k, v[k]]));
@@ -524,8 +546,7 @@ const agree = (l) => { base = structuredClone(l); store('lookBase', base); };
 agree(stored('lookBase') ? whole(stored('lookBase')) : now());
 const changed = (from = base) => Object.fromEntries(Object.entries(now()).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(from[k]))); // here, and the PC does not know it yet
 function show({ theme: c, ...v }) {
-  const f = document.activeElement; Object.assign(view, v); store('look', view); theme(localStorage.theme = c); themeB(); place();
-  if (f !== document.activeElement) f.focus({ preventScroll: true }); // a block that moves loses the focus
+  Object.assign(view, v); store('look', view); theme(localStorage.theme = c); themeB(); place();
 }
 function sync() { // after every change here and every answer of the PC
   if (!synced()) { agree(now()); rev = 0; fail.delete('look'); return; }
@@ -546,23 +567,34 @@ const dye = (c) => `--c:${c === 'white' ? 0 : c};--ck:${c === 'white' ? 0 : 1}`;
 function paint(id) { const c = colorOf(id), s = document.body.style; if (c !== 'white') s.setProperty('--hn', c); s.setProperty('--kn', c === 'white' ? 0 : 1); }
 const el = (id) => $(BLOCKS[id][0]), blk = (id) => el(id).parentNode;
 for (const id in BLOCKS) { const e = el(id), w = document.createElement('div'); w.className = 'blk'; w.dataset.b = id; e.replaceWith(w); w.append(e); }
+const PHONE = matchMedia('(max-width:760px)'), COL = [...document.querySelectorAll('.col')];
+const fits = () => (innerWidth < 1200 ? 2 : innerWidth < 1500 ? 3 : 4);
+let n = fits(); // how many columns the blocks stand in now
+const cols = (k = n) => view.cols[k] ?? ORDER[k];
 function place() { // the real elements move, so the Tab key follows the eye
-  for (const [box, ids] of [[$('left'), view.left], [$('programs'), view.right]]) ids.forEach((id, i) => { if (box.children[i] !== blk(id)) box.insertBefore(blk(id), box.children[i] ?? null); });
-  document.body.classList.toggle('stock', STOCK.left.join() === view.left.join() && STOCK.right.join() === view.right.join());
+  const f = document.activeElement;
+  cols().forEach((ids, c) => ids.forEach((id, i) => { if (COL[c].children[i] !== blk(id)) COL[c].insertBefore(blk(id), COL[c].children[i] ?? null); }));
+  if (f !== document.activeElement) f.focus({ preventScroll: true }); // an element that moves loses it
+  document.body.classList.toggle('stock', !view.cols[2]);
 }
+addEventListener('resize', () => { if (n !== fits()) { drop(); n = fits(); place(); } render(); });
 let arr = false; // the page is being arranged
 const seen = (id) => !blk(id).classList.contains('off');
 function columns() {
-  for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan))); // a countdown can always be cancelled
-  const l = view.left.some(seen), own = (id) => id === 'services' || id === 'logins', has = { pc: l, services: view.right.some((id) => own(id) && seen(id)), programs: view.right.some((id) => !own(id) && seen(id)) }, open = Object.keys(has).filter((k) => has[k]), r = has.services || has.programs, nav = document.querySelector('nav');
-  $('pc').hidden = !l && !arr; $('programs').hidden = !r && !arr; $('none').hidden = l || r; $('grid').classList.toggle('one', !arr && (!l || !r));
+  const dead = offline && !pc; // only what works without the PC
+  for (const id in BLOCKS) blk(id).classList.toggle('off', el(id).hidden || (dead && id !== 'extra') || (!arr && view.hide.includes(id) && !(id === 'power' && pc?.plan))); // a countdown can always be cancelled
+  const [l, r] = cols(2).map((ids) => ids.filter(seen)), own = (id) => id === 'services' || id === 'logins', has = { pc: l.length > 0, services: r.some(own), programs: r.some((id) => !own(id)) }, open = Object.keys(has).filter((k) => has[k]), nav = document.querySelector('nav');
+  COL.forEach((c, i) => { // an empty column is there only to drop a block into
+    c.hidden = i >= n || !(arr || cols()[i].some(seen));
+    c.ariaLabel = c.dataset.col = !PHONE.matches ? t`Column ${i + 1}` : !i ? t`“PC” tab` : pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`;
+  });
+  const shown = COL.filter((c) => !c.hidden).length; $('none').hidden = shown > 0 || dead; $('grid').classList.toggle('one', shown < 2); $('grid').parentNode.style.setProperty('--cols', shown);
   nav.hidden = arr || open.length < 2; nav.style.setProperty('--n', open.length); for (const a of nav.children) a.hidden = !has[a.hash.slice(1)];
   const want = has[location.hash.slice(1)] ? location.hash.slice(1) : open[0]; if (want && want !== document.body.dataset.tab) tab(want);
 }
 // Arranging: the real blocks are dragged on the real page. With a mouse by any part of them, with a finger by the bar on top, so that the page can still be scrolled.
 function arrange(on) {
   arr = on; if (!on) drop(); document.body.classList.toggle('arr', on); $('bar').hidden = !on;
-  $('left').dataset.col = PHONE.matches ? t`“PC” tab` : t`Left`; $('programs').dataset.col = !PHONE.matches ? t`Right` : pc?.services ? t`“Services” and “Apps” tabs` : t`“Apps” tab`;
   if (!on) sync(); // what came meanwhile
   render(); if (on) { scrollTo(0, 0); $('barD').focus({ preventScroll: true }); }
 }
@@ -585,8 +617,8 @@ document.addEventListener('pointermove', (e) => { if (held?.p === e.pointerId) {
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (e) => { if (held?.p === e.pointerId) drop(); });
 function follow() {
   if (!held) return;
-  const { w, x, y } = held, [L, R] = [$('left'), $('programs')], edge = y < 70 ? -12 : y > innerHeight - 110 ? 12 : 0; if (edge) scrollBy(0, edge);
-  const box = PHONE.matches ? (y > R.getBoundingClientRect().top ? R : L) : x > R.getBoundingClientRect().left - 12 ? R : L, top = box.getBoundingClientRect().top - box.offsetTop;
+  const { w, x, y } = held, edge = y < 70 ? -12 : y > innerHeight - 110 ? 12 : 0; if (edge) scrollBy(0, edge);
+  const box = COL.slice(0, n).findLast((c) => { const b = c.getBoundingClientRect(); return PHONE.matches ? y > b.top : x > b.left - 12; }) ?? COL[0], top = box.getBoundingClientRect().top - box.offsetTop;
   const others = [...box.children].filter((k) => k !== w && !k.classList.contains('off')), next = others.find((k) => y < top + k.offsetTop + k.offsetHeight / 2) ?? null; // offsetTop knows nothing of the running animations, so nothing flickers
   let after = w.nextElementSibling; while (after?.classList.contains('off')) after = after.nextElementSibling;
   if (w.parentNode !== box || after !== next) {
@@ -600,19 +632,19 @@ function follow() {
 function drop() {
   if (!held) return; const { w } = held; held = null;
   const from = w.style.translate; w.style.translate = ''; w.classList.remove('held'); if (from && !CALM.matches) w.animate([{ translate: from }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  view.left = [...$('left').children].map((k) => k.dataset.b); view.right = [...$('programs').children].map((k) => k.dataset.b); keep(); place(); render();
+  view.cols[n] = COL.slice(0, n).map((c) => [...c.children].map((k) => k.dataset.b)); Object.assign(view, clean(view)); keep(); place(); render();
 }
 document.addEventListener('keydown', (e) => {
   if (!arr || $('sheet').open) return;
   if (e.key === 'Escape') return arrange(false);
-  const w = e.target.closest?.('.grip')?.closest('.blk'), [L, R] = [$('left'), $('programs')]; if (!w || held || !e.key.startsWith('Arrow')) return; e.preventDefault();
-  const all = [...document.querySelectorAll('.blk:not(.off)')], i = all.indexOf(w), o = all[i + (e.key === 'ArrowUp' ? -1 : 1)];
-  if (e.key === 'ArrowLeft') L.append(w); else if (e.key === 'ArrowRight') R.prepend(w);
-  else if (o && o.parentNode === w.parentNode) e.key === 'ArrowUp' ? o.before(w) : o.after(w); else if (e.key === 'ArrowUp' && w.parentNode === R) L.append(w); else if (e.key === 'ArrowDown' && w.parentNode === L) R.prepend(w);
+  const w = e.target.closest?.('.grip')?.closest('.blk'); if (!w || held || !e.key.startsWith('Arrow')) return; e.preventDefault();
+  const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft', by = back ? -1 : 1, box = w.parentNode, all = [...box.children].filter((k) => !k.classList.contains('off'));
+  const next = /Up|Down/.test(e.key) ? all[all.indexOf(w) + by] : null, to = COL.slice(0, n)[COL.indexOf(box) + by];
+  if (next) back ? next.before(w) : next.after(w); else if (to) back ? to.append(w) : to.prepend(w); else return;
   held = { w }; drop(); e.target.focus(); w.scrollIntoView({ block: 'nearest' });
 });
 $('barD').onclick = () => arrange(false);
-$('barR').onclick = () => { for (const k of ['left', 'right', 'hide']) view[k] = [...STOCK[k]]; keep(); place(); render(); };
+$('barR').onclick = () => { delete view.cols[n]; view.hide = []; keep(); place(); render(); };
 place();
 
 // ---------- the PC tab ----------
@@ -756,10 +788,10 @@ function pcSheet(id) {
     <div class="acts" style="padding-bottom:24px"><button class="btn dark" id="pcNow" data-pc="${k}" data-when="now">${act.length ? anyway : now}</button>${k !== 'restart' ? `<button class="btn" id="pcIdle" data-pc="${k}" data-when="idle">${t`When everything is done`}</button><p class="note" style="padding:0">${k === 'off' ? t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and turns the PC off. It can't see other games and apps.` : t`Flick waits for a Steam game and incoming files to finish, then 3 more minutes, and puts the PC to sleep. It can't see other games and apps.`}${pc?.services ? ' ' + t`It also waits for what your services report as running.` : ''}</p>` : ''}</div>${k === 'sleep' ? `<h3 style="padding-top:0">${t`Sleep timer`}</h3><div class="three" style="padding-top:8px">${[30, 60, 90].map((m) => `<button class="btn" id="tm-${m}" data-pc="sleep" data-when="timer" data-min="${m}">${t`${m} min`}</button>`).join('')}</div><p class="note" style="padding:10px 20px 24px">${t`The PC goes to sleep at that time even if something is still running.`}</p>` : ''}`;
 }
 function gamesCard() { // a phone swipes through all of them, a big screen shows the last played ones
-  const l = win.games, show = games || PHONE.matches ? l : l.slice(0, 6);
-  return `<div class="games">${show.map((g) => `<button class="game" id="gm-${g.id}" data-game="${g.id}"${offline ? ' disabled' : ''}><img src="/games/${g.id}.jpg" alt="" loading="lazy" width="200" height="300"><span class="nm">${esc(g.name)}</span><span class="sub${pc?.game === g.id ? ' wait' : ''}">${pc?.game === g.id ? t`Playing now` : size(g.size)}</span></button>`).join('')}</div>${alert(fail.get('game'))}${!PHONE.matches && l.length > 6 ? `<button class="wide" id="gamesB" data-games>${games ? t`Show fewer` : t`Show all ${l.length}`}</button>` : ''}`;
+  const l = win.games, fit = Math.max(3, Math.floor(($('games').clientWidth - 18) / 118)), show = games || PHONE.matches ? l : l.slice(0, 2 * fit);
+  const per = l.length <= fit ? Math.max(3, l.length) : Math.min(fit, Math.max(3, Math.ceil(l.length / 2))); // one or two full rows
+  return `<div class="games" style="--per:${per}">${show.map((g) => `<button class="game" id="gm-${g.id}" data-game="${g.id}"${offline ? ' disabled' : ''}><img src="/games/${g.id}.jpg" alt="" loading="lazy" width="200" height="300"><span class="nm">${esc(g.name)}</span><span class="sub${pc?.game === g.id ? ' wait' : ''}">${pc?.game === g.id ? t`Playing now` : size(g.size)}</span></button>`).join('')}</div>${alert(fail.get('game'))}${!PHONE.matches && l.length > 2 * fit ? `<button class="wide" id="gamesB" data-games>${games ? t`Show fewer` : t`Show all ${l.length}`}</button>` : ''}`;
 }
-PHONE.addEventListener('change', () => render());
 function renderPc() {
   document.body.classList.toggle('dead', offline && !pc); // opened from the saved copy: nothing to show yet
   $('share').hidden = !shared; if (shared) put($('share'), shareCard());

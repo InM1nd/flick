@@ -76,7 +76,7 @@ To try Flick without letting it do anything, set `"dryRun": true` in `config.jso
 
 The button with the sliders at the top right.
 
-- **Arrange the page.** Drag the blocks with the mouse, also between the two columns. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
+- **Arrange the page.** Drag the blocks with the mouse, also between the columns. The page has two, three or four of them, as many as fit into the window, and remembers an arrangement for each. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
 - **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
 - **Colors.** One for each mode and one for the time when none is on.
 - **Programs.** On the PC itself: add programs from the Start menu, rename and remove them.
