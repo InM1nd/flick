@@ -18,9 +18,9 @@ export function book(status, cgroup) {
 }
 export function meminfo(text) {
   const m = Object.fromEntries([...text.matchAll(/^(\w+):\s+(\d+) kB/gm)].map((x) => [x[1], x[2] * KB])), cache = Math.max(0, (m.Cached ?? 0) + (m.Buffers ?? 0) + (m.SReclaimable ?? 0) - (m.Shmem ?? 0));
-  return { total: m.MemTotal ?? 0, cache, used: Math.max(0, (m.MemTotal ?? 0) - (m.MemFree ?? 0) - cache) };
+  return { total: m.MemTotal ?? 0, cache, loose: Math.max(0, cache - (m.Mapped ?? 0)), /* the rest of the cache is in use by running programs and cannot be dropped */ used: Math.max(0, (m.MemTotal ?? 0) - (m.MemFree ?? 0) - cache) };
 }
-const LOOK = [["grep -E '^(MemTotal|MemFree|Cached|Buffers|SReclaimable|Shmem):' /proc/meminfo"], ["grep -sE '^(Name|RssAnon):' /proc/[0-9]*/status"], ["grep -s '' /proc/[0-9]*/cgroup"], // -s: processes come and go
+const LOOK = [["grep -E '^(MemTotal|MemFree|Cached|Buffers|SReclaimable|Shmem|Mapped):' /proc/meminfo"], ["grep -sE '^(Name|RssAnon):' /proc/[0-9]*/status"], ["grep -s '' /proc/[0-9]*/cgroup"], // -s: processes come and go
   ["docker ps --format '{{.ID}}\t{{.Names}}\t{{.Label \"com.docker.compose.project\"}}'"], ["docker ps -q | xargs -r docker inspect -f '{{.Id}} {{.HostConfig.NetworkMode}}'"]];
 const SMALL = 30 * KB * KB;
 
@@ -46,7 +46,7 @@ export function createInside({ list, inLinux, log, dry, working }) {
     const heavy = (a, b) => b.mem - a.mem; for (const g of [...all, rest]) g.parts.sort(heavy); rest.parts = rest.parts.slice(0, 12);
     return { ...m, list: [...all.sort(heavy), rest] };
   }
-  // Only the copies of files that Linux keeps in case they are read again. Nothing is closed and nothing is lost; Windows gets the memory back within half a minute.
+  // Only the copies of files that Linux keeps in case they are read again. Nothing is closed and nothing is lost; Windows gets most of it back within a minute, small pieces stay with the virtual machine.
   async function free() {
     log(`linux: file cache dropped${dry ? ' (dry)' : ''}`); if (dry) return [200, '0'];
     const [d] = await ask([['set -e; cat /proc/meminfo; sync; echo 3 > /proc/sys/vm/drop_caches; echo ---; cat /proc/meminfo']], 60, true);

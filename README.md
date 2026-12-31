@@ -15,7 +15,7 @@ A small control panel for your own Windows PC. It runs on the PC and opens in th
 - **Sound:** volume, mute, pause, next track.
 - **From phone to PC:** open a link, put text on the clipboard, send files. On Android also from the Share menu.
 - **State of the PC:** memory, processor, graphics card, drives, and a chart of the last 24 hours. A notification when a drive is almost full.
-- **Linux (WSL):** if you have it, switch it off to free its memory, and on again. Press its name to see what fills that memory: every program and container, the file cache, and what is already on its way back to Windows. Drop the file cache or restart one container right there.
+- **Linux (WSL):** if you have it, switch it off to free its memory, and on again. Press its name to see what fills that memory: every program and container, the file cache and the virtual machine itself. Drop the file cache or restart one container right there.
 - **Services in Linux (optional):** if you run Docker Compose projects or systemd services there, list them in `config.json` and get a switch, state, logs, backups and logins for each. Without a list there is no trace of this.
 - **Wake from the phone:** Android, on home Wi-Fi.
 - **Yours to arrange:** drag the blocks around the page, hide what you don't need, give every mode its own colour.

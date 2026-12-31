@@ -47,7 +47,7 @@ const processes = (s) => [
   ...Object.entries(s.units ?? {}).filter(([, p]) => p.mem).map(([n, p]) => ['node-MainThread', Math.round(p.mem / 1024 ** 2), `/user.slice/user-1000.slice/user@1000.service/app.slice/${n}`]),
   ...Object.entries(s.inside ?? {}).map(([n, mem]) => [n, mem, '/user.slice/user-1000.slice/session-c2.scope']),
 ];
-const meminfo = (s) => { const kb = 1024, used = processes(s).reduce((x, p) => x + p[1], 0) + 500, cache = s.cache ?? 1500; return `MemTotal: ${16000 * kb} kB\nMemFree: ${(16000 - used - cache) * kb} kB\nBuffers: 0 kB\nCached: ${(cache + 80) * kb} kB\nShmem: ${80 * kb} kB\nSReclaimable: 0 kB\n`; };
+const meminfo = (s) => { const kb = 1024, used = processes(s).reduce((x, p) => x + p[1], 0) + 500, cache = s.cache ?? 1500; return `MemTotal: ${16000 * kb} kB\nMemFree: ${(16000 - used - cache) * kb} kB\nBuffers: 0 kB\nCached: ${(cache + 80) * kb} kB\nShmem: ${80 * kb} kB\nSReclaimable: 0 kB\nMapped: ${200 * kb} kB\n`; };
 // Linux as seen by services.mjs: one script on stdin with lines "r <number> <seconds> '<command>' &". What it would answer is in state.json: units, containers and any other command by its text.
 async function inside(s) {
   let script = ''; for await (const c of process.stdin) script += c;

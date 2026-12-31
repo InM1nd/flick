@@ -14,7 +14,7 @@ test('inside Linux', { concurrency: 5 }, async (t) => {
   await Promise.all([
     it('what the page gets', { config: { services }, state }, async (w, look) => {
       const v = await look(), by = Object.fromEntries(v.list.map((g) => [g.id, g])), mb = (n) => Math.round(n / MB);
-      assert.deepEqual([v.total, v.cache].map(mb), [16000, 3000]); assert.deepEqual(v.list.map((g) => g.id), ['project:shop', 'app:claude', 'svc:media', 'container:lonely', 'svc:jobs', 'rest']);
+      assert.deepEqual([v.total, v.cache, v.loose].map(mb), [16000, 3000, 2800]); assert.deepEqual(v.list.map((g) => g.id), ['project:shop', 'app:claude', 'svc:media', 'container:lonely', 'svc:jobs', 'rest']);
       assert.equal(mb(v.list.reduce((s, g) => s + g.mem, 0)), mb(v.used), 'the list adds up'); assert.deepEqual([by['svc:media'].name, mb(by['svc:media'].mem)], ['Media', 240]);
       assert.deepEqual(by['svc:media'].parts.map((p) => [p.label, p.restart]), [['Player', true], ['media-vpn-1', false]]); assert.deepEqual(by['svc:jobs'].parts.map((p) => p.label), ['Hub']); assert.ok(by.rest.parts.some((p) => p.label === 'docker'));
     }),
@@ -44,5 +44,5 @@ test('small parts', () => {
   const id = 'ab12'.repeat(16), l = (pid, name, kb, where) => [`/proc/${pid}/status:Name:\t${name}\n/proc/${pid}/status:RssAnon:\t   ${kb} kB`, `/proc/${pid}/cgroup:${where}`];
   const all = [l(1, 'postgres', 10, `0::/system.slice/docker-${id}.scope`), l(2, 'postgres', 5, `12:pids:/docker/${id}`), l(3, 'node-MainThread', 7, '0::/user.slice/user-1000.slice/session-1.scope'), l(4, 'x', 3, '0::/user.slice/user-1000.slice/user@1000.service/app.slice/a.service/deep'), l(5, 'kworker', 0, '0::/')];
   assert.deepEqual(book(all.map((x) => x[0]).join('\n'), all.map((x) => x[1]).join('\n')), [{ kind: 'container', name: 'ab12ab12ab12', mem: 15360 }, { kind: 'app', name: 'node', mem: 7168 }, { kind: 'unit', name: 'a.service', mem: 3072 }]);
-  assert.deepEqual(book('', ''), []); assert.deepEqual(meminfo(''), { total: 0, cache: 0, used: 0 });
+  assert.deepEqual(book('', ''), []); assert.deepEqual(meminfo(''), { total: 0, cache: 0, loose: 0, used: 0 });
 });
