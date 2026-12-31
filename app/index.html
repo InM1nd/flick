@@ -76,6 +76,8 @@ h2{font:500 14px/1.3 var(--big)}
 .rocker button{position:relative;display:grid;justify-items:center;align-content:center;gap:9px;min-height:94px;padding:12px 3px;border-radius:24px;transition:color .3s}
 .rocker svg{width:26px;height:26px;transition:color .3s,transform .15s}
 .rocker b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 clamp(10.5px,calc(100cqi/var(--n)/7.8),17px)/1.3 var(--big);letter-spacing:-.02em}
+/* five are too narrow for the wide letters */
+.rocker:has(button:nth-of-type(5)) button{padding-inline:0}.rocker:has(button:nth-of-type(5)) b{font:600 clamp(10.5px,calc(100cqi/var(--n)/6.2),15px)/1.3 Golos,system-ui,sans-serif}
 .rocker button[aria-pressed=true],.rocker button[aria-pressed=true] svg{color:var(--acc-ink)}
 .rocker button:active:not(:disabled) svg{transform:scale(.9)}.rocker button:disabled{cursor:default}
 /* a colour of its own, for a mode that is not on: --c is the hue, --ck is 0 for white */
@@ -602,7 +604,7 @@ function sync() { // after every change here and every answer of the PC
 }
 const keep = () => { store('look', view); refused = false; sync(); };
 // One colour for every mode, and '' for the time when none is on.
-const colorOf = (id) => (HUES.some(([h]) => h === view.colors?.[id]) ? view.colors[id] : { '': 158, play: 250, work: 158 }[id] ?? [295, 55, 345, 195][(pc?.modes ?? []).findIndex((m) => m.id === id)] ?? 295);
+const colorOf = (id) => (HUES.some(([h]) => h === view.colors?.[id]) ? view.colors[id] : { '': 158, play: 250, work: 158 }[id] ?? [295, 55, 345, 195, 95][(pc?.modes ?? []).findIndex((m) => m.id === id)] ?? 295);
 const dye = (c) => `--c:${c === 'white' ? 0 : c};--ck:${c === 'white' ? 0 : 1}`;
 function paint(id) { const c = colorOf(id), s = document.body.style; if (c !== 'white') s.setProperty('--hn', c); s.setProperty('--kn', c === 'white' ? 0 : 1); }
 const el = (id) => $(BLOCKS[id][0]), blk = (id) => el(id).parentNode;
@@ -716,11 +718,12 @@ function stands(id) { // [is it on, is it switching]. What is on its way counts 
   return [b ? b.action !== 'off' : !!(id.startsWith('svc:') ? x && x.state !== 'off' : x?.on), !!b];
 }
 const unsure = (l) => !win || (!svc && !!pc.services && l.some((m) => [...m.on, ...m.off].some((id) => id.startsWith('svc:')))); // the first answer is still on its way
-function mode() { // [the id of the mode that is on or '', switching]
+const stays = (id) => pc.game && win.apps.some((a) => 'win:' + a.id === id && a.keep); // a mode leaves it open while a game runs
+function mode() { // [the id of the mode that is on or '', switching]. The chosen one stays while anything it turned on is still on: closing one program by hand does not end it
   const l = modeList(), last = l.find((m) => m.id === pc.mode?.id), s = sent.get('mode')?.action;
   if (s) return [s, true]; if (last && pc.mode.busy) return [last.id, true]; if (unsure(l)) return ['', false];
-  const fits = (m) => m.on.every((id) => stands(id)[0]) && m.off.every((id) => !stands(id)[0] || (pc.game && win.apps.some((a) => 'win:' + a.id === id && a.keep)));
-  const m = last && fits(last) ? last : l.find((x) => x.on.length + x.off.length && fits(x));
+  const fits = (m) => m.on.every((id) => stands(id)[0]) && m.off.every((id) => !stands(id)[0] || stays(id));
+  const size = (m) => m.on.length + m.off.length, m = last && (!last.on.length || last.on.some((id) => stands(id)[0])) ? last : l.filter((x) => size(x) && fits(x)).sort((a, b) => size(b) - size(a))[0] ?? last; // the one that names the most: "all off" fits "some off" too
   return [m?.id ?? '', !!lin()?.busy || !!m && [...m.on, ...m.off].some((id) => stands(id)[1])];
 }
 function modes() {
@@ -806,7 +809,7 @@ function pcSheet(id) {
   if (id === 'modes') {
     const does = (m) => [m.on.length && t`Turns on: ${m.on.map(nameOf).join(', ')}`, m.off.length && t`Turns off: ${m.off.map(nameOf).join(', ')}`].filter(Boolean).join('. ') || t`Does nothing yet`;
     return `${sub(t`Modes`, 'look')}<p class="what">${t`One tap turns some things on and others off. A mode without anything to do has no button.`}</p><div style="padding:8px 4px 0">${allModes().map((m) => nav('mode:' + m.id, tile(m.icon), esc(m.title), esc(does({ ...m, on: m.on.filter(able), off: m.off.filter(able) })))).join('')}</div>
-      <div class="acts" style="padding-bottom:24px">${pc.modes.length < 4 ? `<button class="btn dark" id="addM" data-newmode${stop}>${I.plus()}${t`Add a mode`}</button>` : `<p class="note" style="padding:0">${t`Four modes is the most that fits.`}</p>`}</div>${err}`;
+      <div class="acts" style="padding-bottom:24px">${pc.modes.length < 5 ? `<button class="btn dark" id="addM" data-newmode${stop}>${I.plus()}${t`Add a mode`}</button>` : `<p class="note" style="padding:0">${t`Five modes is the most that fits.`}</p>`}</div>${err}`;
   }
   if (id.startsWith('mode:')) {
     const m = allModes().find((x) => x.id === id.slice(5)); if (!m) return sub('', 'modes');
@@ -974,7 +977,9 @@ const LOSE = () => {
 };
 async function setMode(id) {
   const m = modeList().find((x) => x.id === id), stops = linuxIn(m) === 'off' && lin()?.on, force = stops && !!svc?.active.length, /* only what the question names may be cut off */ gone = stops ? [] : m.off.filter((k) => k.startsWith('svc:') && stands(k)[0]).map(nameOf);
-  if ((stops || gone.length) && !(await ask(t`Turn on “${m.title}”?`, stops ? LOSE() : t`These services stop: ${gone.join(', ')}.`, t`Turn on`))) return;
+  const close = m.off.filter((k) => win.apps.some((a) => 'win:' + a.id === k && a.confirm) && stands(k)[0] && !stays(k)).map(nameOf);
+  const lose = [close.length && t`These programs close: ${close.join(', ')}. Whatever they are doing now will be cut off.`, stops ? LOSE() : gone.length && t`These services stop: ${gone.join(', ')}.`].filter(Boolean).join('\n\n');
+  if (lose && !(await ask(t`Turn on “${m.title}”?`, lose, t`Turn on`))) return;
   await quick('mode', { action: id, ...(force && { force }) }, async () => { await loadPc(); await loadPc(); });
 }
 const saveMode = (id, change) => { const { title, ...m } = allModes().find((x) => x.id === id); return quick('setup', { action: 'mode', mode: { ...m, ...change } }); };

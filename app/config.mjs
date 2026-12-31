@@ -137,7 +137,7 @@ export function check(raw, env = process.env, win = process.platform === 'win32'
   });
   // Named like the switches on the page. Only "play" and "work" may go without a name: the page has a translated one for them.
   const mids = new Set(), sure = new Set(c.services.filter((s) => s?.restartOnly).map((s) => s.id));
-  c.modes = list(v.modes, 'modes', 4, (m, at) => {
+  c.modes = list(v.modes, 'modes', 5, (m, at) => {
     if (!group(m, at, ['id', 'name', 'icon', 'on', 'off', 'volume'])) return;
     const o = { id: once(mids, text(m.id, at + '.id', ...ID), at + '.id') }, seen = new Set();
     o.name = (m.name ?? '') === '' && ['play', 'work'].includes(o.id) ? '' : text(m.name, at + '.name', 24, /\S/, 'must not be empty');

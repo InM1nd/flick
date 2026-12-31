@@ -408,7 +408,8 @@ function planTick(now) {
 async function runDue(d) {
   const mine = () => due === d, m = () => MODES.find((x) => x.id === d.e.mode);
   const wait = async (at) => { while (mine() && Date.now() < at) { if (at - Date.now() > 2 * MIN) due = null; /* the clock was set back: the time comes once more */ else await sleep(250); } };
-  if (!(await ahead(m()).catch(() => []))) { if (mine()) { due = null; dealt(d); } return; }
+  const already = () => { due = null; dealt(d); if (!modeRun?.busy) modeRun = { id: d.e.mode, busy: false, error: null }; }; // nothing to switch, but the page keeps the last chosen mode lit, so it has to be this one
+  if (!(await ahead(m()).catch(() => []))) { if (mine()) already(); return; }
   await wait(d.when - T.lead);
   if (mine() && Date.now() - d.when > MIN) due = null; // the PC slept meanwhile
   if (!mine()) return;
@@ -423,7 +424,7 @@ async function runDue(d) {
   const [open, game] = await Promise.all([ahead(m()).catch(() => ['Windows (could not check)']), playing()]);
   if (mine() && Date.now() - d.at > MIN) due = null;
   if (!mine()) return;
-  if (!open) { due = null; return dealt(d); }
+  if (!open) return already();
   d.go = true; dealt(d);
   const now = [...(game ? [game] : []), ...open];
   const [code, text] = now.length ? [409, `Running now: ${now.join(', ')}`] : busy.size || modeRun?.busy || services?.busy() ? [409, 'Something is still switching'] : await modeAct({ action: d.e.mode }).catch((e) => [500, e.message]);
@@ -501,7 +502,7 @@ async function pcView(here, local) { // here: without Tailscale, so nobody's log
   };
 }
 // A mode turns some things on and others off: Linux, programs, services. What it does not name stays as it is.
-let modeRun = null; // the last mode that was chosen: { id, busy: not everything has switched yet, error }. Two modes may fit at once, then this one is lit
+let modeRun = null; // the last mode that was chosen: { id, busy: not everything has switched yet, error }. The page keeps it lit while something it turned on is on
 async function modeAct({ action, force }) {
   const m = MODES.find((x) => x.id === action); if (!m) return [400, 'No such action'];
   if (plan && !loose()) return [409, 'The PC is just turning off'];

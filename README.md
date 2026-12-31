@@ -77,7 +77,7 @@ To try Flick without letting it do anything, set `"dryRun": true` in `config.jso
 The button with the sliders at the top right.
 
 - **Arrange the page.** Drag the blocks with the mouse, also between the columns. The page has up to four of them. Every computer shows the same arrangement; a window that is too narrow for it puts neighbouring columns together, and a phone has an arrangement of its own. On a phone hold a block by the bar on top of it; on a keyboard use the arrow keys. The eye hides a block. A hidden power block comes back by itself while a sleep or shutdown is counting down, so that you can cancel it.
-- **Modes.** Up to four. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
+- **Modes.** Up to five. Each has a name, a picture and a list: what it turns on, what it turns off, what it leaves alone. Programs, Linux, your services in Linux and the volume can be in it.
 - **Colors.** One for each mode and one for the time when none is on.
 - **Programs.** Rename and remove them. New ones from the Start menu are added on the PC itself.
 - **Extras.** Switches for things you may not need, such as modes on a schedule, the turn-off timer, the chart of the last 24 hours and the notice about a full drive.
@@ -134,7 +134,7 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `disks` | `["C"]` | Drives to show |
 | `steam` | `""` | Steam folder. Empty: no games |
 | `apps` | `[]` | Your programs, see below |
-| `modes` | `[]` | Up to four modes, see below. Setup writes Play and Work |
+| `modes` | `[]` | Up to five modes, see below. Setup writes Play and Work |
 | `wake.mac`, `wake.broadcast` | `""` | Address of the network card and broadcast address of the home network, for waking. `ipconfig /all` shows the first |
 | `linux.enabled` | `"auto"` | `"auto"`: show the switch if there is a Linux in WSL. `false`: never. `true`: like `"auto"`, and `Check.cmd` reports it if there is none |
 | `linux.distro` | `""` | Name from `wsl --list`. Empty: the default one |
@@ -158,7 +158,7 @@ If there is a mistake, the command says what to fix and the running Flick keeps 
 | `on`, `off` | What it turns on and off: `linux`, `win:<id>` from `apps`, `svc:<id>` from `services`. A service that is turned on brings Linux with it |
 | `volume` | Optional. 0 to 100 |
 
-What a mode does not name stays as it is. A mode is lit while everything in it is the way the mode wants it. If a mode would stop something that is running in Linux, Flick asks first. A mode without anything to do has no button. In **Schedule** you can choose what starts after waking in the morning: nothing, Linux or a mode.
+What a mode does not name stays as it is. The mode you chose stays lit while something it turned on is still on, so closing one program does not end it. When all of that is off, the mode that fits is lit. If a mode would stop something that is running in Linux, or close a program that is set to ask before closing, Flick asks first. A mode without anything to do has no button. In **Schedule** you can choose what starts after waking in the morning: nothing, Linux or a mode.
 
 There you can also let a mode start by itself at a set time on chosen days. A minute before, the PC and your devices show a notice, and you can cancel. If a game, a program that is set to ask before closing, or something in your services is running, the mode does not start and Flick tells you why. What the PC slept through is not caught up on.
 
