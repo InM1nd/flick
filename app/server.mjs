@@ -12,6 +12,7 @@ import { language, translate } from './i18n.mjs';
 import { createHistory } from './history.mjs';
 import { cover, cpuMeter, createHelper, disks, dueAt, games, minutesSince, nightOf, spaceLevel } from './pc.mjs';
 import { createPush } from './push.mjs';
+import { createInside } from './inside.mjs';
 import { createServices, createWatch } from './services.mjs';
 import { PART, receive } from './upload.mjs';
 import { background, commandLine, must, once, POWERCFG, PS, run, SHUTDOWN, splitLine, WSL } from './win.mjs';
@@ -135,18 +136,19 @@ async function until(cond, ms) { for (const end = Date.now() + ms; Date.now() < 
 
 // Services in Linux, only with a "services" list in config.json. Looking must never start Linux: any wsl.exe with -d does. So every call asks first whether it runs, and none begins while Linux is switching.
 const calls = new Set();
-async function inLinux(script, timeout) {
+async function inLinux(script, timeout, root) {
   const call = (async () => {
     if (busy.has('linux')) throw new Error('Linux is switching');
     if (!(await linuxUp())) throw new Error('Linux is off');
     if (busy.has('linux')) throw new Error('Linux is switching');
-    const r = await run(WSL, ['-d', LINUX.distro, '--exec', '/bin/sh', '-lc', 'exec /bin/sh -s'], timeout, { input: script });
+    const r = await run(WSL, ['-d', LINUX.distro, ...(root ? ['-u', 'root'] : []), '--exec', '/bin/sh', '-lc', 'exec /bin/sh -s'], timeout, { input: script });
     if (r.error === 'timeout') throw new Error('Linux did not answer in time');
     return r.stdout;
   })();
   calls.add(call); try { return await call; } finally { calls.delete(call); }
 }
 const services = CFG.services.length ? createServices({ list: CFG.services, inLinux, file: path.join(DATA, 'services.json'), log, dry: DRY, sleep }) : null;
+const linuxMem = createInside({ list: CFG.services, inLinux, log, dry: DRY, working: (id) => services.running([id]) });
 async function servicesView() {
   if (!services || !LINUX.enabled) return null;
   const b = busy.get('linux') ?? null, up = async () => linuxSeen(); // an answer or a promise
@@ -156,7 +158,7 @@ async function linuxAction(action) {
   if (DRY) { log(`dry: linux ${action}`); return sleep(3000); }
   const D = LINUX.distro;
   if (action === 'off') {
-    if (services) { await Promise.allSettled([...calls]); services.save(); }
+    await Promise.allSettled([...calls]); services?.save();
     for (const c of LINUX.beforeStop) { // as the normal Linux user; a command that fails is reported in the log and does not keep Linux on
       const r = await wsl(['-d', D, '--exec', '/bin/sh', '-lc', c], 120_000);
       log(`before stop: ${r.ok ? 'ok' : r.error === 'timeout' ? 'no answer in 2 minutes' : `failed, ${(r.stderr.trim() || r.error).slice(0, 300)}`}: ${c.slice(0, 80)}`);
@@ -190,7 +192,7 @@ async function act({ id, action, force }) {
   if (!(app || (id === 'linux' && LINUX.enabled)) || !['on', 'off'].includes(action)) return [400, 'No such action'];
   if (busy.has(id)) return [409, 'Wait, the previous action is still running'];
   if (id === 'linux' && action === 'off' && services && (await linuxUp().catch(() => true))) { // the page may be out of date, so this is checked here, right before the switch
-    if (services.busy()) return [409, 'Wait, an action in Linux is still running'];
+    if (services.busy() || linuxMem.busy()) return [409, 'Wait, an action in Linux is still running'];
     const r = force === true ? [] : await services.running();
     if (r.length) return [409, `Running now: ${r.join(', ')}. Tap again to continue anyway.`];
     if (busy.has(id)) return [409, 'Wait, the previous action is still running'];
@@ -577,6 +579,7 @@ function remember(key, value) {
 }
 // Quick things: the answer comes when it is done.
 const quick = {
+  linuxmem: async ({ action, name, force }) => (!LINUX.enabled ? [404, 'not found'] : action === 'free' ? linuxMem.free().then((r) => { windows.refresh().catch(() => {}); return r; }) : action === 'restart' && typeof name === 'string' ? linuxMem.restart(name, force) : [400, 'No such action']),
   pc: pcAct, mode: modeAct, schedule: schedAct, setup: setupAct, look: lookAct, extras: extrasAct, plans: plansAct,
   async sound({ action, value }) {
     if (action === 'volume' && Number.isInteger(value) && value >= 0 && value <= 100) await helper('volume', { value });
@@ -702,6 +705,7 @@ const server = http.createServer({ maxHeaderSize: 512 * 1024, requestTimeout: 0 
     if (p === '/api/push-key') return send(res, 200, push.pub);
     if (p === '/api/windows') return json(res, await windowsView());
     if (p === '/api/services') return json(res, await servicesView());
+    if (p === '/api/linux') return LINUX.enabled ? linuxMem.look().then((v) => json(res, v), (e) => send(res, 409, e.message.slice(0, 300))) : send(res, 404, 'not found');
     if (p === '/api/log') return services ? send(res, ...(await services.logs(u.searchParams.get('kind'), u.searchParams.get('name')).catch((e) => [409, e.message]))) : send(res, 404, 'not found');
     if (p === '/healthz') return send(res, 200, 'flick');
     send(res, 404, 'not found');

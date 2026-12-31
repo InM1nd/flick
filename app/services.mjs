@@ -2,7 +2,7 @@
 // Nothing has to be installed in Linux. Every look and every action is one shell script on stdin of wsl.exe; server.mjs makes sure that it never starts Linux.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const q = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
+export const q = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 export const home = (p) => (p.startsWith('~/') ? `"$HOME"/${q(p.slice(2))}` : q(p));
 // Runs the commands side by side. Answer: one line each, "<exit code> <stdout> <stderr>" in base64, so no output can be taken for something else.
 export const batch = (cmds) => `r() { ( timeout "$2" /bin/sh -c "$3" ) >"$d/$1" 2>"$d/$1e"; echo $? >"$d/$1c"; }

@@ -40,6 +40,14 @@ async function answer(known, m) {
   try { return { n: m.n, ok: true, ...(known[m.cmd] ? await known[m.cmd](state(), m) : {}) }; } catch (e) { return { n: m.n, ok: false, error: e.message }; }
 }
 
+const hex = (n) => Buffer.from(n).toString('hex').padEnd(64, '0').slice(-64).replace(/^.{12}/, (x) => [...n].reduce((h, ch) => (h * 31 + ch.charCodeAt()) >>> 0, 7).toString(16).padStart(12, 'a'));
+const processes = (s) => [
+  ['systemd', 14, '/init.scope'], ['dockerd', 90, '/system.slice/docker.service'], ['kthreadd', 0, '/'],
+  ...Object.entries(s.containers ?? {}).filter(([, p]) => !p.off).map(([n, p]) => ['main', p.mem ?? 100, `/system.slice/docker-${hex(n)}.scope`]),
+  ...Object.entries(s.units ?? {}).filter(([, p]) => p.mem).map(([n, p]) => ['node-MainThread', Math.round(p.mem / 1024 ** 2), `/user.slice/user-1000.slice/user@1000.service/app.slice/${n}`]),
+  ...Object.entries(s.inside ?? {}).map(([n, mem]) => [n, mem, '/user.slice/user-1000.slice/session-c2.scope']),
+];
+const meminfo = (s) => { const kb = 1024, used = processes(s).reduce((x, p) => x + p[1], 0) + 500, cache = s.cache ?? 1500; return `MemTotal: ${16000 * kb} kB\nMemFree: ${(16000 - used - cache) * kb} kB\nBuffers: 0 kB\nCached: ${(cache + 80) * kb} kB\nShmem: ${80 * kb} kB\nSReclaimable: 0 kB\n`; };
 // Linux as seen by services.mjs: one script on stdin with lines "r <number> <seconds> '<command>' &". What it would answer is in state.json: units, containers and any other command by its text.
 async function inside(s) {
   let script = ''; for await (const c of process.stdin) script += c;
@@ -50,6 +58,14 @@ async function inside(s) {
     if (Object.hasOwn(s.answers ?? {}, c)) { const a = s.answers[c]; if (a === null) { code = 1; err = 'broken'; } else out = a; }
     else if (c.startsWith('systemctl --user show')) out = Object.entries(u).filter(([n]) => c.includes(`'${n}'`)).map(([n, p]) => `Id=${n}\nActiveState=${p.active ?? 'active'}\nSubState=running\nNRestarts=${p.restarts ?? 0}\nResult=${p.result ?? 'success'}\nMemoryCurrent=${p.mem ?? '[not set]'}\nExecMainStartTimestamp=@${Math.round((p.since ?? Date.now()) / 1000)}\nNextElapseUSecRealtime=${p.next ? '@' + Math.round(p.next / 1000) : ''}`).join('\n\n');
     else if (c.startsWith('systemctl --user list-units')) out = JSON.stringify(Object.entries(u).filter(([n, p]) => p.other).map(([n, p]) => ({ unit: n, active: p.active ?? 'active', description: p.other })));
+    // what fills its memory, see inside.mjs: s.inside names what runs outside of containers and services, s.cache is the file cache, both in MB
+    else if (c.startsWith('docker ps --format')) out = Object.entries(s.containers ?? {}).filter(([, p]) => !p.off).map(([n, p]) => `${hex(n).slice(0, 12)}\t${n}\t${p.project ?? ''}`).join('\n');
+    else if (c.startsWith('docker ps -q')) out = Object.entries(s.containers ?? {}).map(([n, p]) => `${hex(n)} ${p.net ? 'container:' + hex(p.net) : 'bridge'}`).join('\n');
+    else if (/^grep .*(status|cgroup)$/.test(c)) out = processes(s).map(([name, mem, where], i) => (c.endsWith('status') ? `/proc/${i + 1}/status:Name:\t${name}\n/proc/${i + 1}/status:RssAnon:\t${mem * 1024} kB` : `/proc/${i + 1}/cgroup:0::${where}`)).join('\n');
+    else if (c.endsWith('/proc/meminfo')) {
+      out = meminfo(s);
+      if (c.includes('drop_caches')) { note({ linux: c, root: args.includes('root') }); await change((x) => { x.cache = 100; }); out += '---\n' + meminfo({ ...s, cache: 100 }); }
+    }
     else if (c.startsWith('docker ps')) { if (s.docker === false) { code = 1; err = 'Cannot connect to the Docker daemon'; } else out = Object.entries(s.containers ?? {}).map(([n, p]) => JSON.stringify({ Names: n, State: p.off ? 'exited' : 'running', Status: p.status ?? 'Up 2 hours', Labels: p.project ? `x=y,com.docker.compose.project=${p.project},z=1` : '' })).join('\n'); }
     else if (c.startsWith('docker stats')) out = Object.entries(s.containers ?? {}).filter(([, p]) => !p.off).map(([n, p]) => JSON.stringify({ Name: n, MemUsage: `${p.mem ?? 100}MiB / 8GiB` })).join('\n');
     else if (c.startsWith('cat /proc/uptime')) out = `${s.uptime ?? 9000}.5 1\ncpu ${Date.now() % 1e7} 0 0 ${(Date.now() % 1e7) * 9} 0 0 0`;

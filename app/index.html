@@ -237,6 +237,10 @@ dialog::backdrop{background:#0008;transition:opacity .22s}
 @media (hover:hover){.part:hover{background:var(--hover)}}
 .part:focus-visible{outline-offset:-3px}
 .part span:nth-child(2){flex:1;overflow-wrap:anywhere}
+.key.one{grid-template-columns:1fr}
+.ins,.ins ul{list-style:none}.ins{padding-bottom:24px}
+.ins li li{display:flex;align-items:center;min-height:46px;padding:0 12px 0 68px;font-size:14px}.ins li li span:first-child{flex:1;overflow-wrap:anywhere}.ins li li .mb{margin:0 8px}
+.ins [aria-expanded=true] .go{rotate:90deg}.ins .part i{width:18px}
 .duo{display:flex;align-items:center;gap:12px;padding:4px 20px}
 .duo span{flex:1}.duo .btn{min-height:46px}
 .why{padding:0 20px 8px 40px;color:var(--bad);font-size:13px;overflow-wrap:anywhere}
@@ -438,7 +442,29 @@ const x = () => `<button class="ib" id="shX" data-close aria-label="${t`Close`}"
 
 function linuxRow() {
   const l = lin(), b = busyOf('linux', l.busy);
-  return `<div class="row${l.on || b ? '' : ' asleep'}"><div class="main"><span class="ic" style="--t:#e2703a">${I.linux()}</span><span class="txt"><span class="nm">Linux</span><span class="sub${b ? ' wait' : ''}">${b ? doing(b) : !l.on ? t`Off, memory is free` : svc?.live && svc.cpu != null ? t`Running, processor ${svc.cpu}%` : t`Running`}</span></span></div>${toggle('linux', l.on, b, 'Linux')}</div>${alert(fail.get('linux') || l.error)}`;
+  const live = l.on && !b, el = live ? 'button' : 'div';
+  return `<div class="row${l.on || b ? '' : ' asleep'}"><${el} class="main"${live ? ' id="g-linux" data-sheet="linux" aria-haspopup="dialog"' : ''}><span class="ic" style="--t:#e2703a">${I.linux()}</span><span class="txt"><span class="nm">Linux</span><span class="sub${b ? ' wait' : ''}">${b ? doing(b) : !l.on ? t`Off, memory is free` : svc?.live && svc.cpu != null ? t`Running, processor ${svc.cpu}%` : t`Running`}</span></span>${live ? I.right('go') : ''}</${el}>${toggle('linux', l.on, b, 'Linux')}</div>${alert(fail.get('linux') || l.error)}`;
+}
+
+// ---------- what fills the memory of Linux, see inside.mjs ----------
+let ins = null, insErr = null, lastI = 0, freed = null; const shown = new Set(); // shown: the opened lines of the list
+function linuxSheet() {
+  const l = lin(), b = l && busyOf('linux', l.busy), pad = 'padding:8px 20px', head = `<div class="sh"><span class="ic" style="--t:#e2703a">${I.linux()}</span><h2 id="shT">Linux</h2>${l ? toggle('linux', l.on, b, 'Linux', 's-') : ''}${x()}</div>`;
+  if (!l?.on || b) return `${head}<p class="now ${b ? 'wait' : 'off'}">${b ? doing(b) : t`Off, memory is free`}</p>${alert(fail.get('linux') || l?.error, pad)}`;
+  if (!ins) return head + (insErr ? alert(insErr, pad) : `<p class="what" role="status">${t`Loading…`}</p>`);
+  const all = Math.max(win?.memory.linux ?? 0, ins.used + ins.cache), back = all - ins.used - ins.cache, wait = sent.get('linuxmem'), no = wait || offline ? ' disabled' : '';
+  const seg = [[t`Running programs`, ins.used, '--m1'], [t`File cache`, ins.cache, '--m2'], [t`Going back to Windows`, back, '--m3']].filter(([, v]) => v > 100 * MB);
+  return `${head}<div style="padding:0 20px"><div class="free"><b>${size(all)}</b><span>${t`of ${size(ins.total)} at most`}</span></div><div class="bar" aria-hidden="true">${seg.map(([, v, c]) => `<i style="flex:0 0 ${Math.min(100, (v / Math.max(ins.total, all)) * 100)}%;background:var(${c})"></i>`).join('')}</div><dl class="key one">${seg.map(([n, v, c]) => `<div style="--c:var(${c})"><dt>${n}</dt><dd>${size(v)}</dd></div>`).join('')}</dl></div>
+    <div class="acts"><button class="btn" id="freeB" data-freemem${no || (ins.cache < 200 * MB ? ' disabled' : '')}>${wait?.action === 'free' ? t`Freeing up…` : t`Free up the file cache`}</button></div>
+    <p class="what" style="padding-top:10px" role="status">${freed !== null ? t`Freed ${size(freed)}. Windows gets it back within half a minute.` : t`These are copies of files that Linux has read. Nothing is closed.`}</p>${alert(fail.get('linuxmem') || insErr, pad)}
+    <h3>${t`What's using memory`}</h3><ul class="ins">${ins.list.map((g) => {
+      const more = g.parts.length > 1 || g.parts[0]?.kind === 'container', open = more && shown.has(g.id), el = more ? 'button' : 'div', name = g.id === 'rest' ? t`Linux itself` : esc(g.name);
+      return `<li><${el} class="part" id="in-${esc(g.id)}"${more ? ` data-in="${esc(g.id)}" aria-expanded="${open}"` : ''}>${g.id === 'rest' ? `<span class="ic" style="--t:#7d8791">${I.linux()}</span>` : tile(g.icon)}<span>${name}</span><span class="mb">${size(g.mem)}</span>${more ? I.right('go') : '<i></i>'}</${el}>${open ? `<ul>${g.parts.map((p) => {
+        const k = esc(p.kind + '-' + p.name), label = esc(p.label), turning = p.busy || (wait?.name === p.name);
+        return `<li><span>${label}</span><span class="mb">${turning ? DOING.restart + '…' : size(p.mem)}</span>${p.kind === 'container' && svc ? `<button class="ib" id="inl-${k}" data-log="${esc(p.name)}" data-kind="container" data-title="${label}" aria-label="${t`Log: ${label}`}">${I.code()}</button>` : ''}${p.restart ? `<button class="ib" id="inr-${k}" data-again="${esc(p.name)}" data-title="${label}" aria-label="${t`Restart ${label}`}"${no || (turning ? ' disabled' : '')}>${I.redo()}</button>` : ''}</li>`; }).join('')}</ul>` : ''}</li>`; }).join('')}</ul>`;
+}
+async function restartBox(name, label) {
+  if (await ask(t`Restart ${label}?`, t`It does not answer until the restart is over, usually within a minute.`, t`Restart it`)) quick('linuxmem', { action: 'restart', name }, loadIns);
 }
 
 // ---------- services: only with a "services" list in config.json ----------
@@ -783,6 +809,7 @@ const addB = () => `${ANDROID ? '' : `<p class="what" style="padding:0">${t`Open
 let found = null, find = '';
 async function listPrograms() { found = null; find = ''; await quick('setup', { action: 'list' }, async (r) => { found = await r.json(); }); }
 function pcSheet(id) {
+  if (id === 'linux') return linuxSheet();
   if (id === 'other' || id.startsWith('svc:')) return serviceSheet(id);
   const head = (s) => `<div class="sh"><h2 id="shT">${s}</h2>${x()}</div>`;
   const sub = (s, to) => `<div class="sh"><button class="ib" id="shB" data-to="${to}" aria-label="${t`Back`}" style="margin-left:-10px">${I.left()}</button><h2 id="shT">${s}</h2>${x()}</div>`;
@@ -886,11 +913,11 @@ function renderPc() {
 // Quick commands: one at a time per kind, the error stays until the next try.
 const again = new Map(); // refused with "press again": the next press within 2 minutes means it
 async function quick(id, body, after) {
-  const same = `${id}:${body.action}:${body.when ?? ''}`;
+  const same = `${id}:${body.action}:${body.when ?? body.name ?? ''}`;
   if (Date.now() - again.get(same) < 120000) body = { ...body, force: true };
   again.delete(same);
   const k = id === 'auto' ? 'auto:' + body.action : id;
-  fail.delete(id); sent.set(k, { action: body.action, to: body.value, since: Date.now(), at: Infinity }); render();
+  fail.delete(id); sent.set(k, { action: body.action, name: body.name, to: body.value, since: Date.now(), at: Infinity }); render();
   let r = null;
   try { r = await post('/api/action', { id, ...body }); if (after) await after(r); } catch (e) { fail.set(id, e.message); if (e.code === 409 && e.message.startsWith('Running now')) again.set(same, Date.now()); }
   if (id === 'setup') { await loadPc(); await loadPc(); } // the first may have been asked before the change, and the next edit builds on the answer
@@ -1052,6 +1079,7 @@ const loadWin = once(async () => { const t = Date.now(); try { win = await get('
 const loadPc = once(async () => { const t0 = Date.now(), was = lin()?.busy; try { const next = await get('/api/pc', pc ? 9000 : 5000); if ((pc?.mode?.busy || (counting() && !next.due)) && !next.mode?.busy) await Promise.all([loadWin(), next.services && loadSvc()]); /* or a wrong mode is lit for a moment */ pc = next; if (t0 >= savedAt) common = pc.look; /* asked earlier: it may not know what was saved here */ sync(); if (was && !lin()?.busy) lastW = lastS = 0; settle(t0, 'pc'); if (!pc.services) svc = null; localStorage.wake = pc.wake ? '1' : ''; if (offline) { offline = false; if (waking && !pc.wake && Date.now() - waking < 120000) quick('wake', { action: 'ready', value: true }); /* it woke up: the setup works */ waking = 0; lastW = lastS = 0; } } catch (e) { if (['TimeoutError', 'TypeError'].includes(e.name)) offline = true; } render(); });
 const loadSvc = once(async () => { const t = Date.now(); try { svc = await get('/api/services'); settle(t, 'svc'); } catch { /* loadPc tells when the PC is gone */ } render(); });
 const loadHist = once(async () => { lastH = Date.now(); try { hist = await get('/api/history'); fail.delete('hist'); } catch { fail.set('hist', t`Can't reach the PC`); } render(); });
+const loadIns = once(async () => { lastI = Date.now(); try { ins = await get('/api/linux'); insErr = null; } catch (e) { insErr = e.message; } render(); });
 const sends = (of) => [...sent.keys()].some((k) => kind(k) === of && k !== 'push');
 const counting = () => !!pc?.due && !pc.due.why; // why it did not start may stay on the page for hours
 const anyBusy = () => sends('pc') || lin()?.busy || pc?.mode?.busy;
@@ -1060,9 +1088,10 @@ const winBusy = () => sends('win') || win?.apps.some((a) => a.busy);
 setInterval(() => {
   if (document.hidden) return;
   const n = Date.now();
-  if (n - lastW > (winBusy() ? 1500 : 45000)) { lastW = n; loadWin(); }
+  if (n - lastW > (winBusy() ? 1500 : sel === 'linux' ? 8000 : 45000)) { lastW = n; loadWin(); }
   if (n - lastP > (offline ? 3000 : pc?.plan || counting() || anyBusy() ? 1500 : 5000)) { lastP = n; loadPc(); }
   if (sel === 'history' && n - lastH > 60000) loadHist();
+  if (sel === 'linux' && lin()?.on && n - lastI > 5000) loadIns();
   if (pc?.services && !offline && n - lastS > (svcBusy() ? 1500 : 10000)) { lastS = n; loadSvc(); }
   if (anyBusy() || winBusy() || svcBusy() || pc?.plan || counting() || waking) render();
 }, 1000);
@@ -1107,8 +1136,11 @@ document.addEventListener('click', (e) => {
   else if ('due' in d) quick('plans', { action: 'cancel' }, () => { pc.due = null; });
   else if (d.ready) quick('wake', { action: 'ready', value: d.ready === '1' });
   else if ('wake' in d) { waking = Date.now(); render(); location.href = intent('//' + WAKE_ID, 'http-shortcuts'); }
+  else if ('freemem' in d) quick('linuxmem', { action: 'free' }, async (r) => { freed = Number(await r.text()); await loadIns(); });
+  else if (d.again) restartBox(d.again, d.title);
+  else if (d.in) { if (!shown.delete(d.in)) shown.add(d.in); render(); }
   else if ('mem' in d) { memOpen = !memOpen; render(); }
-  else if (d.sheet) { sel = d.sheet; if (sel === 'add') listPrograms(); if (sel === 'history') { cur = null; loadHist(); } render(); $('sheet').showModal(); $('sheet').scrollTop = 0; }
+  else if (d.sheet) { sel = d.sheet; if (sel === 'add') listPrograms(); if (sel === 'history') { cur = null; loadHist(); } if (sel === 'linux') { ins = insErr = freed = null; lastW = 0; loadIns(); } render(); $('sheet').showModal(); $('sheet').scrollTop = 0; }
   else if (d.to === 'arrange') { $('sheet').close(); arrange(true); }
   else if (d.to) { sel = d.to; peek = null; fail.delete('setup'); fail.delete('plans'); if (sel.startsWith('plan:')) draft = structuredClone(pc.plans.find((p) => 'plan:' + p.id === sel)) ?? { mode: pc.modes[0].id, time: '18:00', days: WEEK }; if (sel === 'add') listPrograms(); render(); $('sheet').scrollTop = 0; }
   else if (d.lang) { localStorage.lang = d.lang; location.reload(); }

@@ -37,7 +37,7 @@ assert.ok(used.size > 150, 'the scanner works');
 const missing = [...used].filter((k) => /[a-z]{2}/i.test(k.replace(/\{\d\}/g, '')) && !Object.hasOwn(TEXTS, k));
 
 // What the server says: answers, errors, reasons to wait, notifications. Tried out as they arrive, with the values inside.
-const server = ['server.mjs', 'pc.mjs', 'push.mjs', 'upload.mjs', 'win.mjs', 'config.mjs', 'services.mjs', 'history.mjs'].map(read).join('\n');
+const server = ['server.mjs', 'pc.mjs', 'push.mjs', 'upload.mjs', 'win.mjs', 'config.mjs', 'services.mjs', 'inside.mjs', 'history.mjs'].map(read).join('\n');
 const answers = [...server.matchAll(/return \[(?:4\d\d), (?:\/\*.*?\*\/ )?(?:'([^']+)'|"([^"]+)")\]/g), ...server.matchAll(/(?:say|stop|Error)\((?:'([^']+)'|"([^"]+)")(?:, me)?\)/g), ...server.matchAll(/HERE_ONLY = \[403, '([^']+)'/g)].map((m) => m[1] ?? m[2]).filter((x) => !['idle', 'too large'].includes(x)); // those two never leave the server
 assert.ok(answers.length > 25, 'the scanner works');
 const busy = ['a file from the phone', 'maybe a game (could not check)', 'Windows (could not check)', 'someone is at the PC', 'a full-screen app', 'music or video', 'the graphics card is busy'];
